@@ -154,6 +154,39 @@ contato com a tag `BOARD-SETIMA`, para não mexer no atendimento de leads.
 Nome da ferramenta exposta: `consultar_odoo_setima`. Parâmetro: `desde`
 (AAAA-MM-DD, opcional).
 
+**Como a Clara enxerga a ferramenta.** O `mcp-server-tool-trigger` publica a
+automação no servidor MCP do próprio DataCrazy. Para a Clara usá-la, registre
+esse servidor como uma conexão em **Agentes de IA → Servidores MCP → Criar
+Conexão MCP**:
+
+| Campo | Valor |
+|---|---|
+| URL do Servidor | `https://mcp.g1.datacrazy.io/api/mcp` |
+| Cabeçalho | `Authorization: Bearer <chave de Configurações → Chaves de API>` |
+
+São duas credenciais diferentes e é fácil confundir: a chave do **Odoo** fica no
+mapeamento `odoo_key` da automação; a chave do **DataCrazy** vai nesse
+cabeçalho. Depois de salvar, a aba Ferramentas da conexão lista as 95
+ferramentas (94 nativas do CRM + a nossa). Habilite para a Clara só a
+`consultar_odoo_setima`: entre as nativas há escrita de verdade
+(`business_move_stage`, `loss_reason_create`, `Deletar Lead`), que a Clara do
+board não usa.
+
+**Como a conversa chega até ela.** Falar no Teste ao Vivo não passa pela
+conexão do WhatsApp; a conversa real precisa ser entregue a ela. A Clara está
+cadastrada como **atendente** (userId `575afd5e-5a69-45ef-a011-908e3c0974a1`),
+então quem faz isso é a automação **"Board Sétima · Entregar conversa para a
+Clara"**, flow `82ae642c-b18c-47b0-88c6-715ae4eb33c9`: mensagem recebida na
+conexão Setima Inbound → a lead tem a tag `BOARD-SETIMA`? → a conversa está sem
+atendente? → entrega para a Clara.
+
+O segundo teste existe para não tomar a conversa de volta de um humano que
+entrou para intervir. E a condição da tag é o que impede a Clara de passar a
+responder todo lead que escrever na instância.
+
+Não é preciso o bloco **IA** do editor: ele é o add-on pago *Crazy AI*, e o
+catálogo de blocos devolve zero blocos de IA para esta conta.
+
 ## Estado atual no DataCrazy
 
 - Instância WhatsApp Cloud **"Setima Inbound"** `6a314e30257789ba876415af`
