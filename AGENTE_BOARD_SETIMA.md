@@ -400,3 +400,53 @@ Corrigido e conferido relendo a automação. Vale para qualquer ferramenta nova.
 
 Se a ferramenta aparecer na aba, a Fase 3 está provada e as consultas do board
 passam a ser conversa aberta, sem palavra-chave.
+
+---
+
+## 12. API pública do Datacrazy — o que a chave destrava (02/12/2026)
+
+Base: `https://api.g1.datacrazy.io` · auth `Authorization: Bearer <chave>`
+(chave em Configurações → Chaves de API, exibida **uma única vez**).
+Referência: `https://docs.datacrazy.io` · OpenAPI em
+`https://api.datacrazy.io/v1/api/openapi/v1/json`.
+
+**Enviar mensagem** — `POST /api/v1/conversations/{id}/messages`
+```json
+{ "body": "texto da mensagem", "isInternal": false, "scheduledDate": "2026-12-08T11:00:00.000Z" }
+```
+Aceita **texto multilinha** — aqui não vale a limitação de parâmetro de template.
+Tem `scheduledDate` (agendamento nativo) e `isInternal` (anotação, não envia ao contato).
+
+**Limites:** 60 req/min por rota; **conversas: 20 req/min**. Em 429 vem
+`Retry-After`; headers `X-RateLimit-Limit/Remaining/Reset` em toda resposta.
+
+**O que existe:** leads (CRUD), negócios (CRUD + mover/ganhar/perder/restaurar),
+conversas (buscar, enviar, finalizar), tags, listas, produtos, atividades,
+pipelines e etapas, motivos de perda, anexos, comentários, histórico,
+atendientes, instâncias.
+**O que NÃO existe:** endpoint de envio de **template** do WhatsApp. Template só
+pelo bloco `whatsapp-send-template-message` da automação. Ou seja, a API resolve
+tudo **dentro** da janela de 24h; fora dela, a automação continua obrigatória.
+
+### Desenho refinado da Fase 1, só com primitivas confirmadas
+
+Sem bloco JavaScript e sem adivinhar sintaxe de variável:
+
+```
+GitHub Actions (semanal)                    Datacrazy
+  relatorio_board_setima.py
+    ├─ lê o Odoo (JSON-2)
+    ├─ calcula os números
+    └─ POST no gatilho webhook  ────────►  automação "Board · Relatório semanal"
+       (json-http-request-trigger)           └─ whatsapp-send-template-message
+          payload: {leads, ganhos, receita}      (parâmetros vindos do payload)
+                                                      │
+                                              board responde qualquer coisa
+                                                      │  (abre janela de 24h)
+                                                      ▼
+                                              POST /conversations/{id}/messages
+                                              com o relatório inteiro, multilinha
+```
+
+Um agendador só (o Actions, que já roda as outras automações do repositório),
+uma automação só, e o texto longo indo pela API, onde multilinha é permitido.
