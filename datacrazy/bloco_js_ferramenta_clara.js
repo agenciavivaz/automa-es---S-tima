@@ -4,7 +4,11 @@
 // Parâmetros da ferramenta: desde (AAAA-MM-DD, opcional), escopo (opcional).
 const base = String(session.getValue("odoo_base") || "https://grupo-setima.odoo.com").replace(/\/+$/, "").replace(/\/odoo$/, "");
 const db = session.getValue("odoo_db") || "grupo-setima";
-const key = session.getValue("odoo_key");
+// A chave do Odoo entra AQUI, direto no código. O bloco "Mapeamento de campo" do
+// DataCrazy NÃO cria parâmetro de sessão novo: ele só escreve em campo que já
+// existe, e inventar um nome devolve "Parameter service for parameter odoo_key
+// was not implemented", abortando a automação antes deste bloco.
+const key = session.getValue("odoo_key") || "COLE_AQUI_A_CHAVE_DE_API_DO_ODOO";
 const hoje = new Date().toISOString().slice(0, 10);
 let desde = String(session.getValue("desde") || "").trim();
 if (!/^\d{4}-\d{2}-\d{2}$/.test(desde)) {

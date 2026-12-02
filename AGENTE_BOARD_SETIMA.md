@@ -91,8 +91,9 @@ Montagem no DataCrazy (o bloco de código **é** criável por API, ver abaixo):
 2. Gatilho `cron-job-trigger` — segunda, de manhã.
 3. Bloco de código JavaScript: `datacrazy/bloco_js_relatorio_board.js`. A base
    (`https://grupo-setima.odoo.com`, **sem** `/odoo`), o banco
-   (`grupo-setima`) e a janela (7 dias) já vêm como padrão no código; só
-   `odoo_key` precisa vir de um bloco **Definir campo** antes dele.
+   (`grupo-setima`) e a janela (7 dias) já vêm como padrão no código. A chave do
+   Odoo substitui o `COLE_AQUI_A_CHAVE_DE_API_DO_ODOO` dentro do próprio
+   código — ver a armadilha do "Mapeamento de campo" nas pendências.
 4. Condição `lead-has-tag-condition` → tag `BOARD-SETIMA`
    (`412613f5-f6ad-46a2-9d4f-b0083cfd6c97`).
 5. Condição `conversation-window-is-open-condition` → ramo de texto livre
@@ -223,6 +224,27 @@ catálogo de blocos devolve zero blocos de IA para esta conta.
   `nextBlockId`, `errorNextBlockId`. O validador do `flow_create` lista as
   chaves válidas quando uma é desconhecida, e não salva nada — dá para
   descobrir formato por tentativa, sem risco.
+- **"Mapeamento de campo" não cria parâmetro de sessão novo.** O
+  `set-field-operation` só escreve em campo que já existe (campo do sistema,
+  campo adicional, fonte de dados) — é o que o seletor "Campo de destino" pede.
+  Inventar um nome é aceito na criação por API e passa na validação, mas em
+  tempo de execução devolve
+  `parameter-not-implemented: Parameter service for parameter <nome> was not
+  implemented` e **aborta a automação naquele bloco**, antes de qualquer coisa
+  depois dele. Foi o que segurou a ferramenta da Clara por horas, com todos os
+  contadores em zero e sem erro visível no editor. Por isso a chave do Odoo vive
+  dentro do código do bloco JavaScript, não num mapeamento.
+- **Parâmetro de sessão do gatilho de ferramenta**: o seletor "Parâmetro de
+  sessão" do `mcp-server-tool-trigger` deve ficar em **Nenhum**. Em "Conversa"
+  (ou Lead/Negócio) o MCP é obrigado a mandar um id válido; no Teste ao Vivo ele
+  manda `conv_default`/`lead_default`, que não existem, e o gatilho aborta antes
+  do primeiro bloco. Na criação por API isso corresponde a `includeLeadId`,
+  `includeBusinessId` e `includeConversationId` todos `false`.
+- **O painel de Raciocínio da Clara é o melhor depurador**: a aba RESULTADO traz
+  o retorno cru da ferramenta, com `lastErrorCode` e `lastErrorMessage` do
+  DataCrazy. A linha CONFORMIDADE diz se alguma ferramenta foi de fato
+  executada — foi ela que revelou que, numa das tentativas, a Clara tinha
+  inventado a falha sem chamar nada.
 - **Automação de diagnóstico** `bcd70e41-7c77-4a5b-8de5-ac9e37d4dfbd`
   ("Diagnóstico · Interpolação de parâmetro de ferramenta"): sem rede e sem
   credencial, devolve as cinco sintaxes de interpolação para conferir qual o
