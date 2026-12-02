@@ -31,9 +31,11 @@ const TIPOS_TOQUE_ABM = [25, 26, 27, 28, 29, 30];
 const TIPOS_ROTINA_SEMANAL = [34, 51];
 const PREFIXOS_ALERTA = ["[Comitê]", "[Comite]", "[Oportunidade]"];
 
-const base = String(session.getValue("odoo_base") || "").replace(/\/+$/, "").replace(/\/odoo$/, "");
-const db = session.getValue("odoo_db");
-const key = session.getValue("odoo_key");
+const base = String(session.getValue("odoo_base") || "https://grupo-setima.odoo.com")
+  .replace(/\/+$/, "")
+  .replace(/\/odoo$/, "");
+const db = session.getValue("odoo_db") || "grupo-setima";
+const key = session.getValue("odoo_key"); // vem do bloco "Definir campo" anterior
 const dias = Number(session.getValue("dias") || 7);
 
 async function odoo(modelo, metodo, corpo) {
@@ -261,6 +263,10 @@ try {
   return { sucesso: true, relatorio_texto: texto, alertas: alertas.length };
 } catch (e) {
   // Nunca estimar número: se o Odoo falhou, o board precisa saber que falhou.
-  session.setValue("relatorio_texto", "");
+  session.setValue(
+    "relatorio_texto",
+    "Não consegui ler os números do Odoo agora, então não vou estimar nada. " +
+      "Me chame de novo em alguns minutos."
+  );
   return { sucesso: false, erro: String(e && e.message ? e.message : e) };
 }
