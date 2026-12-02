@@ -85,21 +85,27 @@ cron semanal
 - `tests/test_relatorio_board.py` — garante que valor não vaza para funil de
   contagem e que o template não ganha quebra de linha.
 
-Montagem no DataCrazy (o bloco JS **não** é exposto pelo MCP, então este
-pedaço é manual):
+Montagem no DataCrazy (o bloco de código **é** criável por API, ver abaixo):
 
 1. Nova automação **"Board Sétima · Relatório semanal"**.
 2. Gatilho `cron-job-trigger` — segunda, de manhã.
-3. Bloco de código JavaScript: colar `datacrazy/bloco_js_relatorio_board.js`.
-   Definir antes, na automação, `odoo_base` (`https://grupo-setima.odoo.com`,
-   **sem** `/odoo`), `odoo_db` (`grupo-setima`), `odoo_key` e `dias` (7).
+3. Bloco de código JavaScript: `datacrazy/bloco_js_relatorio_board.js`. A base
+   (`https://grupo-setima.odoo.com`, **sem** `/odoo`), o banco
+   (`grupo-setima`) e a janela (7 dias) já vêm como padrão no código; só
+   `odoo_key` precisa vir de um bloco **Definir campo** antes dele.
 4. Condição `lead-has-tag-condition` → tag `BOARD-SETIMA`
    (`412613f5-f6ad-46a2-9d4f-b0083cfd6c97`).
 5. Condição `conversation-window-is-open-condition` → ramo de texto livre
    (`${relatorio_texto}`) ou ramo de template (`${tpl_1}`…`${tpl_4}`).
 6. **Ativar à mão**: automação criada por IA/API nasce desativada.
 
-Interpolação nas automações é `${variavel}`.
+**Interpolação é `{variavel}`, com uma chave só — não `${variavel}`.** O editor
+mostra `${...}` em alguns lugares, mas o catálogo de blocos é explícito: *"Text
+options accept session values with `{parameterName}`"*. Foi por isso que a
+primeira ferramenta do agente nunca funcionou: o corpo da requisição mandava
+`${desde} 00:00:00` para o Odoo, que respondia HTTP 500
+(`Invalid term '${desde}' in expression date`), e a automação caía no ramo de
+erro — parecendo problema de credencial ou de MCP, quando era interpolação.
 
 ### Fase 2 — consulta por palavra-chave (pull)
 
@@ -129,9 +135,24 @@ tag `BOARD-SETIMA` e manda a mensagem.
 Eventos a definir depois (ganho de negócio, perda acima de um valor, estagnação
 do funil) seguem o mesmo webhook.
 
-### Fase 4 — agente de IA conversando sobre os números
+### Fase 4 — a Clara conversando sobre os números
 
-Só depois das fases acima, e dependente da pendência do MCP abaixo.
+Automação **"Odoo · Consultar números da Sétima (ferramenta da Clara)"**, flow
+`b8bdf607-2b57-43b1-8f61-a3e2e9b1b20a`, criada inteira por API (gatilho de
+ferramenta MCP + Definir campo + bloco de código + resultado), **inativa** até
+a chave do Odoo ser colada no bloco Definir campo.
+
+Ela devolve **dados estruturados**, não texto pronto: pipeline aberto por
+estágio, ganhos e perdidos com motivos, entrada por equipe, ABM por estágio,
+alertas abertos — e um campo `regras_para_responder` que vai junto com os
+dados, para a Clara não inventar R$ onde não existe. Quem redige é a Clara.
+
+As instruções para colar no campo **Instruções** da Clara estão em
+`datacrazy/prompt_clara_board.md`. Elas começam delimitando que só valem para
+contato com a tag `BOARD-SETIMA`, para não mexer no atendimento de leads.
+
+Nome da ferramenta exposta: `consultar_odoo_setima`. Parâmetro: `desde`
+(AAAA-MM-DD, opcional).
 
 ## Estado atual no DataCrazy
 
@@ -148,18 +169,31 @@ Só depois das fases acima, e dependente da pendência do MCP abaixo.
 
 ## Pendências
 
-- **Negativo já testado**: automação com `mcp-server-tool-trigger` **não**
-  aparece na aba Externas (MCP) da Clara, mesmo criada, com a chave preenchida e
-  ativa. A hipótese é que esse gatilho publique a automação no servidor MCP do
-  próprio DataCrazy (`https://mcp.g1.datacrazy.io/api/mcp`), para clientes
-  externos, e não para o agente nativo. Falta checar as telas
-  Clara → Integrações e Configurações → Servidor MCP. Enquanto isso, a Fase 2 é
-  o caminho que funciona.
+- **Onde a ferramenta aparece**: o `mcp-server-tool-trigger` publica a
+  automação no servidor MCP do próprio DataCrazy
+  (`https://mcp.g1.datacrazy.io/api/mcp`) — confirmado, porque a ferramenta
+  criada aparece para um cliente MCP externo. O que falta descobrir é como a
+  **Clara** passa a enxergá-la: a aba Externas (MCP) dela continuou com 0
+  ferramentas. Hipótese a testar na tela: registrar ali o próprio servidor MCP
+  do DataCrazy, com uma Chave de API criada em Configurações → Chaves de API e
+  Configurações → Servidor MCP habilitado.
 - **Pegadinha do `mcp-server-tool-trigger`**: o esquema declara `parameters` como
-  `string[]`, mas `["desde"]` é aceito e salvo **descartando o nome**, e aí
-  `${desde}` nunca resolve. O formato que funciona é objeto:
+  `string[]`, mas `["desde"]` é aceito e salvo **descartando o nome**. O formato
+  que funciona é objeto:
   `[{"name":"desde","type":"string","required":true,"description":"..."}]`.
   Sempre reler com `flow_get` depois de criar.
+- **O bloco de código É criável por API**, ao contrário do que se concluiu
+  antes. `flow_block_details` não conhece o nome "javascript" porque é um
+  *tipo* de bloco, não um plugin; `flow_create` aceita
+  `{"type":"javascript","options":{...}}` e suas chaves válidas são
+  `javascriptCode`, `timeout`, `datasourceName`, `datasourceColor`,
+  `nextBlockId`, `errorNextBlockId`. O validador do `flow_create` lista as
+  chaves válidas quando uma é desconhecida, e não salva nada — dá para
+  descobrir formato por tentativa, sem risco.
+- **Automação de diagnóstico** `bcd70e41-7c77-4a5b-8de5-ac9e37d4dfbd`
+  ("Diagnóstico · Interpolação de parâmetro de ferramenta"): sem rede e sem
+  credencial, devolve as cinco sintaxes de interpolação para conferir qual o
+  motor resolve. Pode ser apagada depois de usada.
 - **Do usuário**: nomes e WhatsApp do board (para marcar com a tag); criar e
   aprovar o template na Meta; confirmar os demais eventos da Fase 3.
 - **Credencial**: a chave do Odoo em uso é a operacional, que **escreve**.
