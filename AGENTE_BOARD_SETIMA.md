@@ -450,3 +450,52 @@ GitHub Actions (semanal)                    Datacrazy
 
 Um agendador só (o Actions, que já roda as outras automações do repositório),
 uma automação só, e o texto longo indo pela API, onde multilinha é permitido.
+
+---
+
+## 13. O desenho que substitui o servidor MCP (ideia do usuário, 02/12/2026)
+
+Em vez de **dar uma ferramenta ao agente** (que exige servidor MCP externo),
+**entregar o dado pronto** e só então passar a conversa para o agente redigir:
+
+```
+Mensagem recebida (conexão Setima Inbound, palavras-chave)
+  └─ Lead possui tag BOARD-SETIMA ?  não → encerra em silêncio
+       └─ Requisição HTTP (JSON) → Odoo: leads/mês, ganhos/mês, pipeline
+            ├─ erro → avisa que a consulta falhou (sem estimar número)
+            └─ anotação interna na conversa com os dados crus
+                 └─ Transferir conversa → atendente "Clara"
+```
+
+**Por que funciona:** `attendant_list` mostra a Clara como atendente
+(`b4a5aa12-b1e3-404f-8eb5-c1c1e4b45526`), então "invocar o agente" é o bloco
+`change-conversation-attendant-action`. Nenhuma peça nova, nenhum host.
+
+Isso **torna o caminho B (servidor MCP próprio) desnecessário** para o caso do
+board: o agente não precisa de ferramenta de Odoo se os números já chegam
+como contexto na conversa.
+
+### Criada: `56dec047-2b4c-4fbf-8b73-b37894a5cdd6` (desativada)
+
+"Board · Consulta (dados do Odoo → Clara responde)". Três requisições num bloco
+só, agrupadas por equipe **e mês** (`groupby: team_id, create_date:month`), para
+não depender de parâmetro de data — a Clara recorta o período que o board pediu.
+
+Duas coisas para resolver no editor:
+
+1. **Ligar as variáveis.** Na anotação interna ficaram marcadores
+   `INSERIR_VARIAVEL_OdooLeadsMes`, `INSERIR_VARIAVEL_OdooGanhosMes` e
+   `INSERIR_VARIAVEL_OdooPipeline`. Troque cada um usando o botão `{ }` do
+   campo (Entrada de dados → o datasource correspondente). O seletor é a única
+   forma confiável de inserir a referência; daqui eu não consigo.
+2. **A chave do Odoo** nos três cabeçalhos `Authorization`.
+
+### A hipótese que precisa de teste
+
+Se a **anotação interna** entra ou não no contexto que a Clara lê (a config
+"Mensagens consideradas no atendimento" fala em últimas N *mensagens*). Teste em
+Teste ao Vivo. Se não entrar, o plano B é gravar os números em **campos
+adicionais do lead** — a Clara tem 7 ferramentas internas de Campos Adicionais e
+lê nativamente.
+
+> O domínio usa `2026-01-01` fixo: trocar na virada do ano.
