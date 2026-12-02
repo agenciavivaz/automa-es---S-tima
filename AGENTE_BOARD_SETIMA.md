@@ -133,16 +133,19 @@ já resolve com as Ferramentas Internas de consulta — é nativo.
 `mcp-server-tool-trigger` (parâmetros nomeados, ex. `periodo`, `equipe`) que
 chama o Odoo e devolve com `set-tool-result-action`.
 
-> ⚠️ **Ponto a confirmar no painel, não na documentação.** A doc do agente só
-> descreve "Ferramentas Internas" (ações no próprio CRM) e "Interações" (hoje,
-> Google Calendar). Ela **não** afirma que uma automação com gatilho de
-> ferramenta MCP aparece como ferramenta do agente nativo — esse gatilho pode
-> existir apenas para clientes MCP externos (Claude, n8n, ChatGPT). É um teste
-> de 10 minutos: criar a automação-ferramenta e abrir a aba de ferramentas do
-> agente. **Se não aparecer**, o plano B já está pronto e não custa nada:
-> a Fase 2 responde as mesmas perguntas por palavra-chave/botão, e uma automação
-> cron pode espelhar os números do Odoo em **campos adicionais** do lead do
-> board, que o agente lê nativamente.
+> ✅ **Confirmado no painel em 02/12/2026.** A tela de Ferramentas do agente
+> tem três abas: **Nativas** (Finalizar conversa, Enviar mensagem),
+> **Internas** (94 ferramentas do CRM, cada uma marcada *Leitura* ou *Ação*:
+> Leads 15, Negócios 12, Atividades 11, Pipelines 7, Campos Adicionais 7,
+> Automações 6, Produtos/Tags/Listas/Motivos de Perda 5 cada, Conversas 5,
+> Departamentos 5, Atendentes 2, Conexões 2, Horários 2) e **Externas (MCP)** —
+> "Configure ferramentas que o agente pode usar". Ou seja, o agente nativo
+> **consome ferramentas externas**, e a ponte para o Odoo não é aposta.
+>
+> Isso simplifica o desenho: numa ferramenta, quem formata o texto é o próprio
+> agente, que lê o JSON cru do Odoo e escreve em português. O bloco JavaScript
+> deixa de ser necessário **para a parte de consulta** — ele continua útil só
+> no relatório empurrado (Fase 1), onde não há IA no caminho.
 
 ---
 
@@ -350,3 +353,50 @@ Fase 2 entrega o relatório inteiro.
    entrou numa etapa, negócio perdido, lead criado, tag adicionada ao lead.
    Minha sugestão de começo: **negócio ganho** (com valor e cliente) e
    **negócio perdido acima de um valor**. Dois avisos de verdade, sem ruído.
+
+
+---
+
+## 11. Ferramenta do agente já criada (02/12/2026)
+
+**"Odoo · Números da Sétima (ferramenta do agente)"** — flow
+`18993f34-0eb8-4113-85b0-28081d67acec`, grupo *Sucesso do Cliente*,
+**desativada** (toda automação nasce assim).
+
+Desenho — nenhum bloco de código:
+
+| # | Bloco | Papel |
+|---|---|---|
+| 1 | Gatilho **Ferramenta MCP** | nome `odoo_numeros_setima`, parâmetro `desde` (AAAA-MM-DD, obrigatório) |
+| 2 | **Requisição HTTP** | `POST /json/2/crm.lead/read_group` no Odoo, domínio usando `${desde}`, 1 retry · datasource `OdooLeads` |
+| 3 | **Definir resultado da ferramenta** (sucesso) | devolve `${OdooLeads}` + a regra de que R$ só existe no team 4 |
+| 4 | **Definir resultado da ferramenta** (erro) | manda o agente dizer que a consulta falhou e **não estimar** números |
+
+O caminho de erro é o detalhe que importa: sem ele, um Odoo fora do ar vira
+número inventado na frente do board.
+
+### Pegadinha encontrada, que a documentação não mostra
+
+O esquema do gatilho declara `parameters` como `string[]`. Mandar `["desde"]`
+**é aceito e salvo sem erro**, mas o nome é descartado — fica
+`{"type":"string","required":false,"description":""}`, um parâmetro sem nome, e
+o `${desde}` nunca resolveria. O formato que funciona é objeto:
+
+```json
+"parameters": [{"name":"desde","type":"string","required":true,
+                "description":"Data inicial no formato AAAA-MM-DD."}]
+```
+
+Corrigido e conferido relendo a automação. Vale para qualquer ferramenta nova.
+
+### Para ligar (3 minutos no painel)
+
+1. Abrir a automação e trocar `COLE_AQUI_A_CHAVE_DE_API_DO_ODOO` pela chave do
+   Odoo no header `Authorization` (deixei o placeholder de propósito: a chave
+   não passa por mim nem por log nenhum).
+2. **Ativar** a automação.
+3. Em **Clara → Ferramentas → Externas (MCP)**, vincular `odoo_numeros_setima`.
+4. Testar em **Teste ao Vivo**: "quantos leads entraram em dezembro?".
+
+Se a ferramenta aparecer na aba, a Fase 3 está provada e as consultas do board
+passam a ser conversa aberta, sem palavra-chave.
