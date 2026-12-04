@@ -28,6 +28,7 @@
         display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
         padding-top: 20px; padding-bottom: 12px; flex-wrap: wrap;
     }
+    .o_vin_titulo { min-width: 0; }
     .o_vin_eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--vin-muted); font-weight: 600; }
     h1 { font-size: 26px; font-weight: 700; margin: 2px 0 4px; }
     .o_vin_sub { color: var(--vin-muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -63,14 +64,14 @@
     }
 
     // ------------------------------------------------------------ estrutura
-    .o_vin_corpo { padding-top: 8px; padding-bottom: 32px; transition: opacity .2s; }
+    .o_vin_corpo { padding-top: 6px; padding-bottom: 24px; transition: opacity .2s; }
     .o_vin_loading { opacity: .55; pointer-events: none; }
-    .o_vin_secao { margin-top: 24px; scroll-margin-top: 56px; }
+    .o_vin_secao { margin-top: 18px; scroll-margin-top: 56px; }
     .o_vin_secao_titulo { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--vin-muted); margin-bottom: 8px; }
     .o_vin_card {
         background: var(--vin-card); border: 1px solid var(--vin-borda); border-radius: 12px; padding: 20px; min-width: 0;
     }
-    .o_vin_secao > .o_vin_card + .o_vin_card { margin-top: 16px; }
+    .o_vin_secao > .o_vin_card + .o_vin_card { margin-top: 12px; }
     .o_vin_card_head { margin-bottom: 12px;
         h3 { font-size: 16px; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 8px; } }
     .o_vin_head_split { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
@@ -101,8 +102,14 @@
         display: grid; gap: 16px;
         grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
         align-items: stretch;
+        // o card do gráfico acompanha a altura do acumulado: o gráfico cresce junto,
+        // em vez de deixar uma faixa branca embaixo das barras
+        > .o_vin_card { display: flex; flex-direction: column; }
+        .o_vin_serie { flex: 1; min-height: 180px; height: auto; }
     }
     .o_vin_par { display: grid; gap: 16px; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); align-items: stretch; }
+    .o_vin_funil_card { display: flex; flex-direction: column;
+        .o_vin_funil { flex: 1; justify-content: center; } }
 
     // ------------------------------------------------------------ KPIs
     .o_vin_kpi { padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 2px;
@@ -155,6 +162,27 @@
 
     // ------------------------------------------------------------ funil
     .o_vin_funil { display: flex; flex-direction: column; }
+    // metas do processo: rodapé do próprio card do funil
+    .o_vin_metas {
+        display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px;
+        margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--vin-borda);
+    }
+    .o_vin_meta {
+        display: flex; flex-direction: column; gap: 4px; min-width: 0;
+        &.bom .o_vin_meta_fill { background: var(--vin-bom); }
+        &.bom .o_vin_meta_valor b { color: var(--vin-bom); }
+        &.atencao .o_vin_meta_fill { background: var(--vin-atencao); }
+        &.ruim .o_vin_meta_fill { background: var(--vin-ruim); }
+        &.ruim .o_vin_meta_valor b { color: var(--vin-ruim); }
+    }
+    .o_vin_meta_topo { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; }
+    .o_vin_meta_rotulo { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .o_vin_meta_alvo { color: var(--vin-muted); white-space: nowrap; }
+    .o_vin_meta_track { height: 6px; background: var(--vin-trilho); border-radius: 3px; overflow: hidden; }
+    .o_vin_meta_fill { height: 100%; background: var(--vin-sutil); border-radius: 3px; transition: width .3s; }
+    .o_vin_meta_valor { display: flex; align-items: baseline; gap: 6px; min-width: 0;
+        b { font-size: 18px; font-weight: 700; line-height: 1.1; } }
+    .o_vin_meta_texto { font-size: 11.5px; color: var(--vin-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .o_vin_frow {
         display: grid; grid-template-columns: 150px minmax(0, 1fr) 44px 56px; align-items: center; gap: 10px;
         height: 36px; padding: 0 6px; border-radius: 8px; cursor: pointer;
@@ -218,7 +246,7 @@
     .o_vin_kpi_flat { cursor: default; border: 1px solid var(--vin-borda); box-shadow: none; background: var(--vin-bg);
         &:hover { border-color: var(--vin-borda); }
         .o_vin_kpi_valor { font-size: 21px; } }
-    .o_vin_midia_grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); align-items: stretch; }
+    .o_vin_midia_grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); align-items: stretch; }
     .o_vin_row_mudo { color: var(--vin-sutil); }
     .o_vin_atrasada { color: var(--vin-ruim); font-weight: 600; }
     .o_vin_acum_midia { background: #f5f6fb; border-left-color: var(--vin-acento);
@@ -270,7 +298,7 @@
         .o_vin_topo { grid-template-columns: minmax(0, 1fr); }
         .o_vin_midia_grid { grid-template-columns: minmax(0, 1fr); }
         .o_vin_par { grid-template-columns: minmax(0, 1fr); }
-        .o_vin_metas { grid-template-columns: minmax(0, 1fr); }
+        .o_vin_metas { grid-template-columns: minmax(0, 1fr); gap: 10px; }
         .o_vin_header { flex-direction: column; }
         .o_vin_controles { align-items: flex-start; }
         .o_vin_chips, .o_vin_acoes { justify-content: flex-start; }

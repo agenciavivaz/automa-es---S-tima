@@ -181,29 +181,6 @@
                     <!-- ============================================ FUNIL E METAS -->
                     <section id="vin_funil" class="o_vin_secao">
                         <div class="o_vin_secao_titulo">Funil e metas</div>
-                        <div class="o_vin_card o_vin_metas_card">
-                            <div class="o_vin_card_head o_vin_head_split">
-                                <div>
-                                    <h3>Metas do processo</h3>
-                                    <span class="o_vin_hint">conversão real do período contra a meta · a barra cheia é a meta batida</span>
-                                </div>
-                            </div>
-                            <div class="o_vin_metas">
-                                <t t-foreach="r.metasFunil" t-as="m" t-key="m.key">
-                                    <div class="o_vin_meta" t-att-class="m.classe" t-att-title="m.nota">
-                                        <div class="o_vin_meta_topo">
-                                            <span class="o_vin_meta_rotulo" t-esc="m.rotulo"/>
-                                            <span class="o_vin_meta_alvo">meta <t t-esc="m.meta"/></span>
-                                        </div>
-                                        <div class="o_vin_meta_valor">
-                                            <b t-esc="m.real"/>
-                                            <span class="o_vin_meta_texto" t-esc="m.texto"/>
-                                        </div>
-                                        <div class="o_vin_meta_track"><div class="o_vin_meta_fill" t-att-style="'width:' + m.largura + '%'"/></div>
-                                    </div>
-                                </t>
-                            </div>
-                        </div>
                         <div class="o_vin_par">
                             <div class="o_vin_card o_vin_funil_card">
                                 <div class="o_vin_card_head">
@@ -226,6 +203,18 @@
                                         </div>
                                     </t>
                                     <div t-if="r.funilNota" class="o_vin_nota"><i class="fa fa-hourglass-half"/> <t t-esc="r.funilNota"/></div>
+                                </div>
+                                <div t-if="r.total" class="o_vin_metas">
+                                    <t t-foreach="r.metasFunil" t-as="m" t-key="m.key">
+                                        <div class="o_vin_meta" t-att-class="m.classe" t-att-title="m.nota">
+                                            <div class="o_vin_meta_topo">
+                                                <span class="o_vin_meta_rotulo" t-esc="m.rotulo"/>
+                                                <span class="o_vin_meta_alvo">meta <t t-esc="m.meta"/></span>
+                                            </div>
+                                            <div class="o_vin_meta_track"><div class="o_vin_meta_fill" t-att-style="'width:' + m.largura + '%'"/></div>
+                                            <div class="o_vin_meta_valor"><b t-esc="m.real"/><span class="o_vin_meta_texto" t-esc="m.texto"/></div>
+                                        </div>
+                                    </t>
                                 </div>
                             </div>
                             <div class="o_vin_card o_vin_saude">

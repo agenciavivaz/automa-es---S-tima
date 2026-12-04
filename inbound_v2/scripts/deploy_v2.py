@@ -50,13 +50,29 @@ def checar_scss():
         sys.exit(f"dashboard.scss usa {sorted(set(ruins))}() — incompatível com o libsass do Odoo. Deploy cancelado.")
 
 
+def classes_do_template():
+    """Classes o_vin_* que o dashboard.xml usa (atributos class e t-att-class)."""
+    txt = open(os.path.join(PASTA, "static", "src", "dashboard.xml"), encoding="utf-8").read()
+    usadas = set()
+    for attr in re.findall(r'(?:t-att-)?class="([^"]*)"', txt):
+        usadas.update(re.findall(r"o_vin[\w]*", attr))
+    return usadas - {"o_vin", "o_vin_noprint", "o_vin_printing"}
+
+
 def checar_bundle_css():
-    """Compila o CSS do backend no servidor (rota pública de assets, modo debug) e procura erro."""
+    """Compila o CSS do backend no servidor e confere que todo estilo usado na tela existe.
+
+    Sem isso, um anchor de substituição que não casa no SCSS passa despercebido e o bloco vai
+    para produção sem estilo nenhum (aconteceu com o rodapé de metas na 19.0.4.0.0).
+    """
     r = requests.get(f"{base_url()}/web/assets/debug/web.assets_backend.css", timeout=300)
     erro = "This error occurred while compiling the bundle" in r.text
     tem_v2 = ".o_vin" in r.text
+    faltando = sorted(c for c in classes_do_template() if f".{c}" not in r.text)
     print(f"CSS do backend: HTTP {r.status_code} · erro de compilação: {'SIM' if erro else 'não'} · estilos v2: {'sim' if tem_v2 else 'não'}")
-    return not erro and tem_v2
+    if faltando:
+        print(f"  ATENÇÃO · classes usadas na tela e sem estilo no CSS: {', '.join(faltando)}")
+    return not erro and tem_v2 and not faltando
 
 
 def estado(c):

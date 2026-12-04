@@ -404,10 +404,16 @@ export function calcular(raw, per, opts = {}) {
     };
     const metas = new Map((raw.metas || []).filter((m) => m.x_taxa_alvo).map((m) => [norm(m.x_etapa), m.x_taxa_alvo]));
     const fSteps = funnelOf(leads);
+    // A meta é da passagem, não da etapa: só vale quando a etapa anterior no funil é mesmo a
+    // origem que a meta pressupõe (MQL vem de Lead; Oportunidade vem de SQL). SQL vem de
+    // Discovery, então a meta de SQL não é comparável linha a linha — ela aparece no rodapé
+    // de metas do card, que soma as duas etapas.
+    const ORIGEM_META = { mql: "lead", "oportunidade setima": "sql" };
     const funil = fSteps.map((s, i) => {
         const anterior = i ? fSteps[i - 1].count : null;
         const conv = anterior ? pct(s.count, anterior) : null;
-        const meta = metas.get(norm(s.name));
+        const origemOk = i > 0 && ORIGEM_META[norm(s.name)] === norm(fSteps[i - 1].name);
+        const meta = origemOk ? metas.get(norm(s.name)) : undefined;
         return {
             ...s,
             width: total ? Math.max(s.count ? 2 : 0, pct(s.count, total)) : 0,

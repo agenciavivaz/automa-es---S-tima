@@ -47,8 +47,22 @@ Segunda rodada de ajustes do Diego sobre a 19.0.3.0.0.
   lead, etapa, frente, criativo, dono, **última ação registrada**, **próxima atividade** e há
   quantos dias está parado (acima de 7 dias em vermelho). Não muda com o filtro de período.
   Hoje: **16 abertos · 12 sem próxima atividade · 11 parados há mais de 7 dias**.
+- **Ajuste publicado em seguida (mesma versão):** o bloco "Metas do processo" foi para **dentro
+  do card do funil**, como rodapé compacto (rótulo, meta, barra e o real), e o card separado
+  saiu. Ele tinha ido ao ar **sem estilo nenhum**: o anchor da substituição no SCSS não casou e
+  a edição virou um no-op silencioso. Para isso não se repetir, `deploy_v2.py` passou a extrair
+  as classes `o_vin_*` usadas no `dashboard.xml` e **falhar se alguma não existir no CSS
+  compilado** do backend.
+- **Menos sobra branca:** o card do gráfico de entrada e o do funil viraram flex e o conteúdo
+  cresce junto com a altura do card ao lado, em vez de deixar uma faixa vazia embaixo; o
+  espaçamento entre seções caiu de 24 para 18 px e entre cards de 16 para 12 px.
+- **Meta por passagem, não por etapa:** a meta de uma etapa só colore a conversão da linha
+  quando a etapa anterior é mesmo a origem que a meta pressupõe (MQL vem de Lead; Oportunidade
+  vem de SQL). A de SQL, que vem de Discovery, aparece só no rodapé de metas, que soma as duas
+  etapas — antes ela coloriria de verde uma conversão que não é a que a meta mede.
 - **Validação:** `testes_calc.mjs` 10 ok; reconciliação CRM × dashboard nos 3 períodos com
-  diferença 0; deploy com CSS do backend compilando sem erro, 0 duplicados e v1 intacta.
+  diferença 0; deploy com CSS do backend compilando sem erro, todas as classes da tela com
+  estilo, 0 duplicados e v1 intacta.
 
 ## 19.0.3.0.0 — mídia paga cruzada com o CRM, uma só versão (04/12/2026)
 
