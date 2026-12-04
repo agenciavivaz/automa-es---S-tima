@@ -72,7 +72,14 @@ export async function valores(presets, nowIso) {
             periodo: { inicio: per.start && per.start.toISO(), fim: per.end.toISO(), label: per.label, comparado: per.prevLabel },
             ms: Date.now() - t0,
             valores: r._rec,
-            leitura: r.leitura,
+            midia: r.midia && r.midia.temDados ? {
+                frente: r.midia.frente,
+                kpis: r.midia.kpis.map((k) => `${k.label}: ${k.value} (${k.sub})`),
+                cruzamento: r.midia.cruzamento.map((c) => `${c.label}: ${c.value} (${c.sub})`),
+                acumulado: r.midia.acumulado.texto + ` · CAC ${r.midia.acumulado.cac}`,
+                campanhas: r.midia.campanhas.map((c) => `${c.apelido}: ${c.investimento} · ${c.leadsCrm} leads CRM · CPL ${c.cpl} · ${c.mql} MQL`),
+                _rec: r.midia._rec,
+            } : null,
             textos: [
                 ...r.kpis.flatMap((k) => [k.sub, k.delta && k.delta.texto, k.delta && k.delta.tooltip]),
                 r.acumulado.apoio, r.acumulado.periodoTexto, r.operacao.tocadosTexto, r.operacao.cobertura,

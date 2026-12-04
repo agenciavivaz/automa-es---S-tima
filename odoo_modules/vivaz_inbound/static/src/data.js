@@ -13,6 +13,7 @@ export const LEAD_FIELDS = [
     "create_date", "x_pipedrive_add_time", "date_last_stage_update", "lost_reason_id",
     "campaign_id", "source_id", "x_meta_conjunto", "x_meta_anuncio", "user_id", "tag_ids",
 ];
+const TODOS_FIELDS = ["create_date", "x_pipedrive_add_time", "campaign_id", "stage_id", "won_status", "active"];
 const MSG_FIELDS = ["body", "date", "author_id", "res_id", "message_type", "subject"];
 const ACT_FIELDS = [
     "activity_type_id", "activity_category", "summary", "note", "date_deadline", "date_done",
@@ -28,7 +29,15 @@ export const MODELO = {
     campanha: "x_vivaz_inb_campanha",
     meta: "x_vivaz_inb_meta",
     ajuste: "x_vivaz_inb_ajuste",
+    midia: "x_vivaz_inb_midia",
 };
+// Mídia paga: uma linha por campanha e dia (carga por inbound_v2/scripts/carregar_midia.py).
+// Lida inteira, sem filtro de período, porque o bloco de retorno acumulado (investimento ×
+// receita) não tem período — o recorte por período é feito no calc.js.
+const MIDIA_FIELDS = [
+    "x_data", "x_plataforma", "x_campanha", "x_campanha_id", "x_frente", "x_investimento",
+    "x_impressoes", "x_alcance", "x_cliques", "x_cliques_link", "x_lpv", "x_leads_plataforma",
+];
 
 async function opcional(promise, fallback) {
     try {
@@ -43,18 +52,22 @@ export async function carregar(orm, per) {
     const ini = prevStart || start; // janela total: comparação + período
     const janela = (f) => [...(ini ? [[f, ">=", toUtcSql(ini)]] : []), [f, "<=", toUtcSql(end)]];
 
-    const [stages, leads, leadsPrev, todosIds, tags, contratos, apelidos, metas, ajustes] = await Promise.all([
+    const [stages, leads, leadsPrev, todosLeads, tags, contratos, apelidos, metas, ajustes, midia] = await Promise.all([
         orm.searchRead("crm.stage", [["team_ids", "in", [TEAM_ID]]], ["name", "sequence", "is_won"], { order: "sequence, id" }),
         orm.searchRead("crm.lead", [...BASE_DOMAIN, ...entradaDomain(start, end)], LEAD_FIELDS, CTX),
         prevStart ? orm.searchRead("crm.lead", [...BASE_DOMAIN, ...entradaDomain(prevStart, prevEnd)], LEAD_FIELDS, CTX) : [],
-        orm.search("crm.lead", BASE_DOMAIN, CTX),
+        // todos os leads inbound de todos os tempos (ativos, perdidos e arquivados): dá os ids
+        // usados nas leituras de mensagens/atividades e a série mensal de mídia × CRM.
+        orm.searchRead("crm.lead", BASE_DOMAIN, TODOS_FIELDS, CTX),
         orm.searchRead("crm.tag", [["name", "=ilike", "datacrazy"]], ["name"]),
         // RN2/RN3: receita = ganhos marcados "Originado no Inbound", qualquer pipeline.
         orm.searchRead("crm.lead", [["x_origem_inbound", "=", true], ["won_status", "=", "won"], ["active", "in", [true, false]]], DEAL_FIELDS, CTX),
         opcional(orm.searchRead(MODELO.campanha, [], ["x_name", "x_apelido", "x_cor"]), []),
         opcional(orm.searchRead(MODELO.meta, [], ["x_etapa", "x_taxa_alvo"]), []),
         opcional(orm.searchRead(MODELO.ajuste, [], ["x_name", "x_valor"]), []),
+        opcional(orm.searchRead(MODELO.midia, [], MIDIA_FIELDS, { order: "x_data asc" }), []),
     ]);
+    const todosIds = todosLeads.map((l) => l.id);
     // Histórico das contas que fecharam contrato inbound: todas as propostas da conta, em
     // qualquer pipeline (ganhas, em aberto e perdidas). Fora: leads do próprio Inbound e o
     // card de acompanhamento do ABM. Não tem período, como o acumulado.
@@ -98,9 +111,9 @@ export async function carregar(orm, per) {
     const leadsExtra = extraIds.length ? await orm.searchRead("crm.lead", [["id", "in", extraIds], ["active", "in", [true, false]]], LEAD_FIELDS, CTX) : [];
     return {
         stages, leads, leadsPrev, leadsExtra, mensagens, atividades, eventos, contratos, negociosConta,
-        tagDataCrazy: tags.map((t) => t.id), apelidos, metas,
+        tagDataCrazy: tags.map((t) => t.id), apelidos, metas, midia,
         ajustes: Object.fromEntries(ajustes.map((a) => [a.x_name, a.x_valor])),
-        todosIds,
+        todosIds, todosLeads,
     };
 }
 

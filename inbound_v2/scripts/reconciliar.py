@@ -155,13 +155,36 @@ def independente(c, a, b, now, ids_todos):
     if ent:
         todas = c.search_read_all("mail.message", [["model", "=", "crm.lead"], ["res_id", "in", list(ent)],
                                                    ["message_type", "in", ["comment", "email"]]], ["body", "subject", "res_id", "date"])
+        toques = []
         for m in todas:
             t = texto_de(m["body"]) or (m["subject"] or "").strip()
             if not t or tipo(t) not in CONTATO:
                 continue
-            d = datetime.fromisoformat(m["date"]).replace(tzinfo=ZoneInfo("UTC"))
-            if d >= ent[m["res_id"]] and (m["res_id"] not in primeiro or d < primeiro[m["res_id"]]):
-                primeiro[m["res_id"]] = d
+            toques.append((m["res_id"], datetime.fromisoformat(m["date"]).replace(tzinfo=ZoneInfo("UTC"))))
+        # o dashboard também conta atividade concluída (que não seja pesquisa) e reunião na
+        # agenda como 1º toque de saída; sem isso a conferência fica só com as mensagens.
+        ats = c.search_read_all("mail.activity", [["res_model", "=", "crm.lead"], ["res_id", "in", list(ent)],
+                                                  ["active", "=", False]],
+                                ["res_id", "date_done", "summary", "note", "activity_type_id", "activity_category"], context=CTX)
+        for at in ats:
+            if not at.get("date_done"):
+                continue
+            t = " · ".join([x for x in [at["activity_type_id"][1] if at.get("activity_type_id") else "",
+                                        at.get("summary") or "", texto_de(at.get("note") or "")] if x])
+            cat = at.get("activity_category")
+            if cat not in ("meeting", "phonecall") and tipo(t) == "pesquisa":
+                continue
+            # o dashboard data a atividade concluída ao meio-dia de São Paulo (só há a data)
+            d = datetime.fromisoformat(at["date_done"] + "T12:00:00").replace(tzinfo=ZoneInfo("America/Sao_Paulo"))
+            toques.append((at["res_id"], d.astimezone(ZoneInfo("UTC"))))
+        for ev in c.search_read_all("calendar.event", [["opportunity_id", "in", list(ent)],
+                                                       ["active", "in", [True, False]]],
+                                    ["opportunity_id", "create_date"], context=CTX):
+            toques.append((ev["opportunity_id"][0],
+                           datetime.fromisoformat(ev["create_date"]).replace(tzinfo=ZoneInfo("UTC"))))
+        for rid, d in toques:
+            if d >= ent[rid] and (rid not in primeiro or d < primeiro[rid]):
+                primeiro[rid] = d
     horas = [(primeiro[i] - ent[i]).total_seconds() / 3600 for i in primeiro]
     r["contatados"] = len(horas)
     r["mediana1oContatoHoras"] = round(statistics.median(horas), 4) if horas else None
@@ -212,12 +235,18 @@ def main():
             if dif != 0:
                 falhas += 1
             linhas.append(f"| {k} | {x} | {y} | {'✅ 0' if dif == 0 else '❌ ' + str(dif)} |")
-        b1 = checar_b1(d["textos"] + d["leitura"]["destaques"] + d["leitura"]["atencao"])
+        mid = d.get("midia") or {}
+        textos_midia = list(mid.get("kpis") or []) + list(mid.get("cruzamento") or []) + (
+            [mid["acumulado"]] if mid.get("acumulado") else []
+        )
+        b1 = checar_b1(d["textos"] + textos_midia)
         linhas.append(f"\nB1 (espaçamento nos textos gerados): {'✅ nenhum problema' if not b1 else '❌ ' + '; '.join(b1)}  ")
         linhas.append(f"Tempo de cálculo no Node (rede da sandbox): {d['ms']} ms\n")
-        linhas.append("Leitura do período gerada:\n")
-        linhas += [f"- Destaque: {t}" for t in d["leitura"]["destaques"]]
-        linhas += [f"- Atenção: {t}" for t in d["leitura"]["atencao"]]
+        if mid:
+            linhas.append(f"Mídia paga (frente {mid['frente']}), cruzada com o CRM:\n")
+            linhas += [f"- {t}" for t in textos_midia]
+        else:
+            linhas.append("Mídia paga: sem dados carregados no período.\n")
         falhas += len(b1)
     linhas.append(f"\n**Resultado: {'✅ todas as métricas reconciliadas (diferença 0)' if not falhas else f'❌ {falhas} divergência(s)'}**\n")
     texto = "\n".join(linhas)

@@ -133,12 +133,119 @@
         <field name="state">manual</field>
     </record>
 
+    <!-- ======================================================= mídia paga (dia × campanha) -->
+    <!-- Uma linha por campanha e dia, carregada do Meta Ads (inbound_v2/scripts/carregar_midia.py).
+         É o único modelo de dados de negócio do relatório: o CRM continua sendo lido ao vivo. -->
+    <record id="model_midia" model="ir.model">
+        <field name="name">Relatório Inbound · Mídia por dia</field>
+        <field name="model">x_vivaz_inb_midia</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_midia_name" model="ir.model.fields">
+        <field name="model_id" ref="model_midia"/>
+        <field name="name">x_name</field>
+        <field name="field_description">Chave (campanha|data)</field>
+        <field name="ttype">char</field>
+        <field name="required" eval="True"/>
+        <field name="index">btree</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_midia_data" model="ir.model.fields">
+        <field name="model_id" ref="model_midia"/>
+        <field name="name">x_data</field>
+        <field name="field_description">Data</field>
+        <field name="ttype">date</field>
+        <field name="required" eval="True"/>
+        <field name="index">btree</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_midia_plataforma" model="ir.model.fields">
+        <field name="model_id" ref="model_midia"/>
+        <field name="name">x_plataforma</field>
+        <field name="field_description">Plataforma</field>
+        <field name="ttype">char</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_midia_campanha" model="ir.model.fields">
+        <field name="model_id" ref="model_midia"/>
+        <field name="name">x_campanha</field>
+        <field name="field_description">Campanha</field>
+        <field name="ttype">char</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_midia_campanha_id" model="ir.model.fields">
+        <field name="model_id" ref="model_midia"/>
+        <field name="name">x_campanha_id</field>
+        <field name="field_description">ID da campanha na plataforma</field>
+        <field name="ttype">char</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_midia_frente" model="ir.model.fields">
+        <field name="model_id" ref="model_midia"/>
+        <field name="name">x_frente</field>
+        <field name="field_description">Frente (Sétima / BrandSpot / Outros)</field>
+        <field name="ttype">char</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_midia_investimento" model="ir.model.fields">
+        <field name="model_id" ref="model_midia"/>
+        <field name="name">x_investimento</field>
+        <field name="field_description">Investimento (R$)</field>
+        <field name="ttype">float</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_midia_impressoes" model="ir.model.fields">
+        <field name="model_id" ref="model_midia"/>
+        <field name="name">x_impressoes</field>
+        <field name="field_description">Impressões</field>
+        <field name="ttype">integer</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_midia_alcance" model="ir.model.fields">
+        <field name="model_id" ref="model_midia"/>
+        <field name="name">x_alcance</field>
+        <field name="field_description">Alcance no dia</field>
+        <field name="ttype">integer</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_midia_cliques" model="ir.model.fields">
+        <field name="model_id" ref="model_midia"/>
+        <field name="name">x_cliques</field>
+        <field name="field_description">Cliques</field>
+        <field name="ttype">integer</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_midia_cliques_link" model="ir.model.fields">
+        <field name="model_id" ref="model_midia"/>
+        <field name="name">x_cliques_link</field>
+        <field name="field_description">Cliques no link</field>
+        <field name="ttype">integer</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_midia_lpv" model="ir.model.fields">
+        <field name="model_id" ref="model_midia"/>
+        <field name="name">x_lpv</field>
+        <field name="field_description">Visualizações da página de destino</field>
+        <field name="ttype">integer</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_midia_leads" model="ir.model.fields">
+        <field name="model_id" ref="model_midia"/>
+        <field name="name">x_leads_plataforma</field>
+        <field name="field_description">Leads informados pela plataforma</field>
+        <field name="ttype">integer</field>
+        <field name="state">manual</field>
+    </record>
+
     <!-- ordenação só depois que os campos existem -->
     <record id="model_comentario" model="ir.model">
         <field name="order">x_data_inicio desc, id desc</field>
     </record>
     <record id="model_campanha" model="ir.model">
         <field name="order">x_apelido, id</field>
+    </record>
+    <record id="model_midia" model="ir.model">
+        <field name="order">x_data desc, x_campanha, id</field>
     </record>
 
     <record id="default_campanha_active" model="ir.default">

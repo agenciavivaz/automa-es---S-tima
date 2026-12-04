@@ -95,7 +95,21 @@ navegador (sessão do usuário)
 | Dados iniciais (`noupdate`) | 6 apelidos de campanha com cor fixa; ajuste `acumulado_desde` vazio (D5) | x_vivaz_inb_campanha / x_vivaz_inb_ajuste |
 | Assets | `calc.js`, `data.js`, `dashboard.js/.xml/.scss` em `web.assets_backend` | ir.asset 118–122 |
 
-Total: **63 registros** com external ID `vivaz_inbound.*` (19.0.2.1.0).
+| Mídia paga | `x_vivaz_inb_midia`: uma linha por campanha e dia (investimento, impressões, alcance, cliques, cliques no link, LPV, leads na plataforma), chave `campanhaid\|data` | x_vivaz_inb_midia |
+
+Total: **79 registros** com external ID `vivaz_inbound.*` (19.0.3.0.0), mais 1.988 linhas de dados
+de mídia em `x_vivaz_inb_midia` (carga de dados, sem external ID).
+
+### Mídia paga (19.0.3.0.0)
+
+Origem: conector **MCP do Meta Ads**, conta 881862079257236 ("Sétima"), nível **campanha × dia**,
+de 17/02/2025 a 04/12/2026 (1.988 linhas, R$ 193.722,42, BRL). O snapshot bruto fica em
+`inbound_v2/dados/midia_meta.json` (com `meta.coletado_em` e as ressalvas) e é carregado por
+`carregar_midia.py`. O `calc.js` recorta por período, separa por **frente** (Sétima / BrandSpot /
+Outros, pelo prefixo da campanha) e casa com o CRM pelo **nome da campanha normalizado**
+(`normCamp`: sem acento, minúsculas, espaços colapsados) contra `campaign_id` do lead.
+Limite conhecido: o investimento começa em 02/2025 e o CRM só tem lead desde 06/2026 — CPL e
+custo por MQL só são comparáveis de 09/2026 em diante, e a seção diz isso na tela.
 
 ### Deploy e scripts (`inbound_v2/scripts/`)
 
@@ -104,11 +118,13 @@ Total: **63 registros** com external ID `vivaz_inbound.*` (19.0.2.1.0).
 | `backup_v1.py` | backup da v1 (somente leitura) |
 | `deploy_v2.py [--aplicar]` | zip do módulo → `base.import.module` (force). Idempotente: upsert por external ID. Confere instalado, duplicados = 0 e v1 sem alteração (`write_date`). Rodado 4× nesta sessão: sempre 60 registros |
 | `valores_dashboard.mjs` | roda `calc.js` + `data.js` do módulo no Node, contra o CRM real |
-| `reconciliar.py` | consultas independentes (`search_count`/`read_group`) × dashboard, para 3 períodos → `RECONCILIACAO.md` |
+| `reconciliar.py` | consultas independentes (`search_count`/`read_group`) × dashboard, para 3 períodos → `RECONCILIACAO.md`. O 1º contato é reconstruído como no dashboard: mensagem, atividade concluída (exceto pesquisa, datada ao meio-dia de São Paulo) e reunião na agenda |
+| `carregar_midia.py [--aplicar]` | carrega `dados/midia_meta.json` em `x_vivaz_inb_midia` (upsert por `x_name` = `campanhaid\|data`, lotes de 200). Idempotente: a 2ª rodada reporta "criar 0 · atualizar 0" |
 | `testes_calc.mjs` | testes das funções puras (RN4, RN5, RN6, B1, formatação) |
 
 Dependência dos scripts Node: `cd inbound_v2 && npm install` (luxon). Proxy da sandbox: `NODE_USE_ENV_PROXY=1`.
 
 ### Escritas feitas no Odoo
-Só os registros técnicos do módulo `vivaz_inbound` e os dados de configuração do §9.4 (6 apelidos + 1 ajuste).
+Só os registros técnicos do módulo `vivaz_inbound`, os dados de configuração do §9.4 (6 apelidos +
+1 ajuste) e as 1.988 linhas de mídia em `x_vivaz_inb_midia` (modelo criado pelo próprio módulo).
 **Nenhuma escrita em `crm.lead`, `mail.message`, `res.partner` ou outro dado de negócio.** Até a F4 a v1 (`inbound_setima`) não foi tocada. Na F5 (aprovada), só o menu dela foi arquivado.

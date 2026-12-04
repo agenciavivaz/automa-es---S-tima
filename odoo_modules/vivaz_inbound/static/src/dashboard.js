@@ -19,11 +19,12 @@ const DIMENSOES = [
     { key: "etapa", label: "Etapa atual" },
 ];
 const SECOES = [
-    { key: "resumo", label: "Resumo", board: true },
-    { key: "funil", label: "Funil", board: true },
-    { key: "aquisicao", label: "Aquisição", board: true },
-    { key: "operacao", label: "Operação", board: false },
-    { key: "atividades", label: "Atividades", board: false },
+    { key: "resumo", label: "Resumo" },
+    { key: "midia", label: "Mídia" },
+    { key: "funil", label: "Funil" },
+    { key: "aquisicao", label: "Aquisição" },
+    { key: "operacao", label: "Operação" },
+    { key: "atividades", label: "Atividades" },
 ];
 const PAGINA = 10;
 
@@ -42,6 +43,14 @@ export const GLOSSARIO = [
     ["Leads tocados", "Leads inbound com pelo menos uma ação no período, de qualquer data de entrada."],
     ["Parado", "Lead aberto do período sem mudança de etapa há mais de 7 dias e sem atividade futura."],
     ["Sem sucesso", "Ação cujo texto indica tentativa sem resposta (tentativa, sem contato, não atende, sem resposta, inválido) — critério da v1."],
+    ["Investimento", "Soma do valor gasto por dia nas campanhas da frente selecionada, como o Meta Ads reporta. Carregado no Odoo pelo modelo “Relatório Inbound · Mídia por dia”."],
+    ["Leads na plataforma", "Conversões que o Meta atribui às campanhas (janela 1 dia de visualização / 7 dias de clique). Não é o mesmo que o lead registrado no CRM."],
+    ["Leads no CRM vindos de mídia", "Leads do período cuja campanha de origem (UTM) casa, pelo nome, com uma campanha da frente selecionada."],
+    ["CPL no CRM", "Investimento do período ÷ leads de mídia registrados no CRM no período."],
+    ["Custo por MQL / SQL+", "Investimento do período ÷ MQLs (ou SQL+) entre os leads de mídia do período."],
+    ["Retorno (ROAS)", "Receita ÷ investimento. No período usa a receita com data de contrato no período; no acumulado usa toda a receita originada no inbound sobre todo o investimento carregado."],
+    ["CAC", "Investimento acumulado ÷ contratos ganhos originados no inbound."],
+    ["Frente", "Separação das campanhas da conta de anúncios pelo nome: Sétima, BrandSpot e Outros. O relatório mostra a frente Sétima por padrão."],
     ["Histórico da conta", "Todas as propostas (oportunidades) das contas que fecharam contrato originado no inbound, em qualquer pipeline: ganhas, em aberto e perdidas. Ficam fora os leads do próprio Inbound e o card de acompanhamento da conta no ABM. Mostra a expansão do cliente que o inbound trouxe; não muda com o filtro."],
     ["Expansão de conta", "Propostas de expansão aparecem só no histórico da conta, dentro do card do acumulado. Não entram no funil, nos KPIs nem na receita acumulada sem a marcação “Originado no Inbound” (RN3)."],
 ];
@@ -64,7 +73,7 @@ export class VivazInboundDashboard extends Component {
             preset: presetOk ? url.period : "this_month",
             from: url.from || "",
             to: url.to || "",
-            view: url.view === "board" ? "board" : "completo",
+            frente: url.frente || "Sétima",
             dim: "campanha",
             sort: "leads",
             sortDir: "desc",
@@ -79,7 +88,6 @@ export class VivazInboundDashboard extends Component {
             comentario: null,
             podeEditar: false,
             glossarioAberto: false,
-            pdfMenu: false,
             secao: "resumo",
             imprimindo: false,
         });
@@ -97,7 +105,7 @@ export class VivazInboundDashboard extends Component {
         const s = this.state;
         router.replaceState({
             period: s.preset,
-            view: s.view,
+            frente: s.frente,
             from: s.preset === "custom" ? s.from || undefined : undefined,
             to: s.preset === "custom" ? s.to || undefined : undefined,
         });
@@ -128,15 +136,12 @@ export class VivazInboundDashboard extends Component {
         if (!this.state.raw) return null;
         return calcular(this.state.raw, this.state.per, {
             dim: this.state.dim, sort: this.state.sort, sortDir: this.state.sortDir,
-            serie: this.state.serie, logTipo: this.state.logTipo,
+            serie: this.state.serie, logTipo: this.state.logTipo, frente: this.state.frente,
         });
     }
 
-    get board() {
-        return this.state.view === "board";
-    }
     get secoes() {
-        return SECOES.filter((s) => !this.board || s.board);
+        return SECOES;
     }
     get atualizado() {
         return this.state.raw ? this.state.raw.loadedAt.toFormat("HH:mm") : "";
@@ -167,8 +172,8 @@ export class VivazInboundDashboard extends Component {
         this.state.preset = "custom";
         if (this.state.from && this.state.to) await this.load();
     }
-    setView(v) {
-        this.state.view = v;
+    setFrente(f) {
+        this.state.frente = f;
         this.syncUrl();
     }
     onDim(key) {
@@ -222,17 +227,13 @@ export class VivazInboundDashboard extends Component {
     }
 
     // ------------------------------------------------------------------- PDF (§7.10)
-    async exportarPdf(modo) {
-        this.state.pdfMenu = false;
-        const anterior = this.state.view;
-        this.state.view = modo;
+    async exportarPdf() {
         this.state.imprimindo = true;
         await new Promise((ok) => setTimeout(ok, 250));
         try {
             window.print();
         } finally {
             this.state.imprimindo = false;
-            this.state.view = anterior;
         }
     }
 
@@ -279,6 +280,10 @@ export class VivazInboundDashboard extends Component {
     }
     abrirLinha(linha) {
         this.abrirLeads(`${linha.key} · ${this.state.per.label}`, linha.ids);
+    }
+    abrirCampanha(c) {
+        if (!c.ids.length) return;
+        this.abrirLeads(`${c.apelido} · ${this.state.per.label}`, c.ids);
     }
     abrirConta(k) {
         this.abrirLeads(`Propostas · ${k.nome}`, k.todosIds);

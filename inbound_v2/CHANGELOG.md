@@ -1,7 +1,68 @@
 # CHANGELOG · Relatório de resultados · Inbound Sétima v2
 
-Versão do módulo: `vivaz_inbound` 19.0.2.2.0 · publicado em 13/11/2026 · PRD v1.1.
+Versão do módulo: `vivaz_inbound` 19.0.3.0.0 · publicado em 04/12/2026 · PRD v1.1.
 F0–F4 executadas. **F5 executada em 15/10/2026 com aprovação do Diego** (ver "19.0.2.1.0" abaixo).
+
+## 19.0.3.0.0 — mídia paga cruzada com o CRM, uma só versão (04/12/2026)
+
+Pedido do Diego: atualizar o acumulado da Hyundai, tirar a "Leitura do período", deixar uma só
+versão (sem Completo/Board), deixar o relatório mais completo (perto do ABM Sétima), incluir
+métricas de mídia cruzadas com o CRM (CPL, investido) e ampliar a busca para todo o período,
+olhando também leads arquivados e perdidos.
+
+- **Acumulado da Hyundai: conferido, sem mudança.** O CRM continua com 2 contratos ganhos com a
+  flag "Originado no Inbound" (25/0172 R$ 650.000 em 16/03/2026 e 26/0085 R$ 312.800 em
+  17/08/2026 = **R$ 962.800**), 1 proposta em aberto (26/0146 Innocean R$ 476.580) e 1 perdida
+  (26/0080, sem valor) — exatamente o que o card já mostrava. Apareceu um lead novo com a flag,
+  ainda em aberto e sem valor ("Nissan", etapa Oportunidade Setima), que por isso não altera
+  nenhum número. O bloco segue **fixo, fora do filtro de período** (visão de LTV do processo).
+- **"Leitura do período" removida.** O texto gerado automaticamente (destaques/atenção) saiu,
+  junto com a função `leituraDoPeriodo()`. O **comentário do analista** foi preservado: virou o
+  card enxuto **"Próximos passos · Vivaz"**, com o mesmo modelo (`x_vivaz_inb_comentario`),
+  autor, data e o link de edição para Gerente de Vendas/Admin.
+- **Uma só versão.** O seletor Completo/Board saiu (`state.view`, `get board()`, `setView()`),
+  assim como o menu de PDF com duas opções — ficou um botão **Exportar PDF**. Operação e
+  Registro de atividades aparecem sempre.
+- **Nova seção "Mídia paga × CRM"** (`#vin_midia`), entre o resumo e o funil:
+  - abas por **frente** (Sétima · BrandSpot · Outros), porque a conta de anúncios atende mais de
+    uma frente e misturar o investimento inflaria o CPL do inbound;
+  - 4 indicadores do período: **investimento** (e dias com veiculação), **impressões** (CPM),
+    **cliques** (CTR · CPC) e **leads na plataforma** (CPL da plataforma);
+  - bloco de cruzamento: **leads no CRM vindos de mídia**, **CPL no CRM**, **custo por MQL**,
+    **custo por SQL+** e **retorno no período**;
+  - aside **ACUMULADO DA MÍDIA**, também fora do filtro: retorno (ROAS), investido, receita e
+    **CAC**;
+  - gráfico mensal de investimento (as barras fora do período filtrado ficam esmaecidas, para o
+    período aparecer no contexto da série inteira);
+  - tabela por campanha: investimento, impressões, cliques, CTR, CPM, leads na plataforma, leads
+    no CRM, CPL, MQL, custo/MQL e SQL+, com drill-down para os leads da campanha no Odoo.
+- **De onde vêm os dados de mídia.** Não foi preciso Sheets: a coleta foi feita pelo **conector
+  MCP do Meta Ads** (conta 881862079257236 "Sétima"), nível **campanha × dia**, de **17/02/2025 a
+  04/12/2026** — 1.988 linhas, R$ 193.722,42. O snapshot ficou em
+  `inbound_v2/dados/midia_meta.json` e é carregado no Odoo pelo novo
+  `inbound_v2/scripts/carregar_midia.py` (upsert por `campanhaid|data`, idempotente) no modelo
+  novo **`x_vivaz_inb_midia`**. A automação da atualização fica para depois, como combinado.
+- **Busca ampliada.** O dashboard passou a ler **todos** os leads do time 16 de todos os tempos
+  (`search_read` com `active in [true, false]` e `active_test: False`): 756 leads, 16 ativos e
+  740 arquivados/perdidos. Isso alimenta a série mensal de mídia × CRM e os ids usados nas
+  leituras de mensagens e atividades.
+- **Como o CRM e a mídia são casados:** pelo **nome da campanha** normalizado (sem acento, sem
+  caixa, espaços colapsados). 5 dos 6 nomes de campanha do CRM batem exatamente com os do Meta e
+  cobrem 394 dos 421 leads com campanha atribuída; o que não bate
+  ("[M][Conv][lead][Brandspot] - landing Page", 27 leads) aparece no aviso "sem leads no CRM".
+- **Ressalva de leitura (está escrita na própria seção):** o investimento começa em
+  **fevereiro/2025**, mas o CRM no Odoo só tem lead a partir de **junho/2026**. CPL e custo por
+  MQL de meses anteriores a isso não têm lead para comparar; de **setembro/2026** em diante os
+  leads do Meta e os do CRM ficam próximos (29/28, 58/55, 41/33), e é essa a janela em que o CPL
+  no CRM é confiável.
+- **Custos unitários com centavos.** CPM, CPC, CPL, custo por MQL, custo por SQL+ e CAC passaram
+  a usar duas casas (antes herdavam o `fmtBrl` sem centavos e apareciam como "CPM R$ 33"); o CTR
+  ganhou duas casas (`fmtPct2`), para não achatar 1,01% em "1%".
+- **Reconciliação:** `reconciliar.py` passou a conferir o 1º contato como o dashboard faz —
+  mensagem **e** atividade concluída (que não seja pesquisa, datada ao meio-dia de São Paulo) **e**
+  reunião na agenda. Antes só olhava mensagens e, depois que o time começou a registrar
+  atividades, acusava diferença em `contatados`/`mediana1oContatoHoras` sem erro no dashboard.
+  Resultado dos 3 períodos: **todas as métricas com diferença 0**. `testes_calc.mjs`: 10 ok.
 
 ## 19.0.2.2.0 — histórico da conta no card do acumulado (13/11/2026)
 
