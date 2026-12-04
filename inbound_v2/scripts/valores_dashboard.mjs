@@ -80,6 +80,19 @@ export async function valores(presets, nowIso) {
                 campanhas: r.midia.campanhas.map((c) => `${c.apelido}: ${c.investimento} · ${c.leadsCrm} leads CRM · CPL ${c.cpl} · ${c.mql} MQL`),
                 _rec: r.midia._rec,
             } : null,
+            criativos: r.criativos && r.criativos.temDados ? {
+                dim: r.criativos.dim, nota: r.criativos.nota, _rec: r.criativos._rec,
+                topo: r.criativos.itens.slice(0, 8).map((c) =>
+                    `${c.rotulo}: ${c.leads} leads · ${c.investimento} · CPL ${c.cpl} · ${c.mql} MQL · ${c.sql} SQL+`),
+            } : null,
+            metas: r.metasFunil.map((m) => `${m.rotulo}: real ${m.real} vs meta ${m.meta} (${m.texto}) [${m.classe}]`),
+            emJogo: {
+                total: r.emJogo.total, semProxima: r.emJogo.semProxima, parados: r.emJogo.parados,
+                porFrente: r.emJogo.porFrente.map((f) => `${f.label}: ${f.total} abertos · ${f.mqlMais} MQL+ · ${f.semProxima} sem próxima`),
+                itens: r.emJogo.itens.slice(0, 6).map((i) => `${i.titulo} · ${i.etapa} · ${i.frente} · últ: ${i.ultima} · próx: ${i.proxima} · parado ${i.parado}`),
+            },
+            faixa: r.faixa.map((k) => `${k.label}: ${k.value} (${k.sub})`),
+            chips: r.chips.map((c) => `${c.label}: ${c.valor}`),
             textos: [
                 ...r.kpis.flatMap((k) => [k.sub, k.delta && k.delta.texto, k.delta && k.delta.tooltip]),
                 r.acumulado.apoio, r.acumulado.periodoTexto, r.operacao.tocadosTexto, r.operacao.cobertura,

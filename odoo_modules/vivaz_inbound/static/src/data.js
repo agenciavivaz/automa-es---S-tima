@@ -30,10 +30,22 @@ export const MODELO = {
     meta: "x_vivaz_inb_meta",
     ajuste: "x_vivaz_inb_ajuste",
     midia: "x_vivaz_inb_midia",
+    criativo: "x_vivaz_inb_criativo",
 };
 // Mídia paga: uma linha por campanha e dia (carga por inbound_v2/scripts/carregar_midia.py).
 // Lida inteira, sem filtro de período, porque o bloco de retorno acumulado (investimento ×
 // receita) não tem período — o recorte por período é feito no calc.js.
+// Mídia por criativo (anúncio × mês), carga por inbound_v2/scripts/carregar_criativos.py.
+const CRIATIVO_FIELDS = [
+    "x_mes", "x_data_ini", "x_anuncio_id", "x_anuncio", "x_conjunto", "x_campanha", "x_frente",
+    "x_investimento", "x_impressoes", "x_alcance", "x_cliques", "x_cliques_link", "x_leads_plataforma",
+];
+// Pipeline aberto ("Em jogo"): não tem período — é a foto de hoje do que está em aberto.
+const ABERTO_FIELDS = [
+    "name", "partner_name", "contact_name", "stage_id", "user_id", "campaign_id", "x_meta_anuncio",
+    "create_date", "x_pipedrive_add_time", "date_last_stage_update", "expected_revenue",
+    "activity_date_deadline", "activity_summary", "activity_type_id",
+];
 const MIDIA_FIELDS = [
     "x_data", "x_plataforma", "x_campanha", "x_campanha_id", "x_frente", "x_investimento",
     "x_impressoes", "x_alcance", "x_cliques", "x_cliques_link", "x_lpv", "x_leads_plataforma",
@@ -52,7 +64,8 @@ export async function carregar(orm, per) {
     const ini = prevStart || start; // janela total: comparação + período
     const janela = (f) => [...(ini ? [[f, ">=", toUtcSql(ini)]] : []), [f, "<=", toUtcSql(end)]];
 
-    const [stages, leads, leadsPrev, todosLeads, tags, contratos, apelidos, metas, ajustes, midia] = await Promise.all([
+    const [stages, leads, leadsPrev, todosLeads, tags, contratos, apelidos, metas, ajustes, midia,
+           criativos, abertos] = await Promise.all([
         orm.searchRead("crm.stage", [["team_ids", "in", [TEAM_ID]]], ["name", "sequence", "is_won"], { order: "sequence, id" }),
         orm.searchRead("crm.lead", [...BASE_DOMAIN, ...entradaDomain(start, end)], LEAD_FIELDS, CTX),
         prevStart ? orm.searchRead("crm.lead", [...BASE_DOMAIN, ...entradaDomain(prevStart, prevEnd)], LEAD_FIELDS, CTX) : [],
@@ -66,6 +79,10 @@ export async function carregar(orm, per) {
         opcional(orm.searchRead(MODELO.meta, [], ["x_etapa", "x_taxa_alvo"]), []),
         opcional(orm.searchRead(MODELO.ajuste, [], ["x_name", "x_valor"]), []),
         opcional(orm.searchRead(MODELO.midia, [], MIDIA_FIELDS, { order: "x_data asc" }), []),
+        opcional(orm.searchRead(MODELO.criativo, [], CRIATIVO_FIELDS, { order: "x_mes asc" }), []),
+        orm.searchRead("crm.lead",
+            [["team_id", "=", TEAM_ID], ["type", "=", "opportunity"], ["active", "=", true]],
+            ABERTO_FIELDS, { order: "stage_id desc, id desc" }),
     ]);
     const todosIds = todosLeads.map((l) => l.id);
     // Histórico das contas que fecharam contrato inbound: todas as propostas da conta, em
@@ -111,7 +128,7 @@ export async function carregar(orm, per) {
     const leadsExtra = extraIds.length ? await orm.searchRead("crm.lead", [["id", "in", extraIds], ["active", "in", [true, false]]], LEAD_FIELDS, CTX) : [];
     return {
         stages, leads, leadsPrev, leadsExtra, mensagens, atividades, eventos, contratos, negociosConta,
-        tagDataCrazy: tags.map((t) => t.id), apelidos, metas, midia,
+        tagDataCrazy: tags.map((t) => t.id), apelidos, metas, midia, criativos, abertos,
         ajustes: Object.fromEntries(ajustes.map((a) => [a.x_name, a.x_valor])),
         todosIds, todosLeads,
     };

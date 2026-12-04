@@ -1,6 +1,6 @@
 # Reconciliação · Dashboard Inbound v2
 
-Gerado em 04/12/2026 13:47 (America/Sao_Paulo) por `inbound_v2/scripts/reconciliar.py`. Coluna *CRM* = consulta independente (`search_count`/`read_group` com domínio explícito); coluna *Dashboard* = mesmo `calc.js`/`data.js` do módulo. Diferença tolerada: 0.
+Gerado em 04/12/2026 14:27 (America/Sao_Paulo) por `inbound_v2/scripts/reconciliar.py`. Coluna *CRM* = consulta independente (`search_count`/`read_group` com domínio explícito); coluna *Dashboard* = mesmo `calc.js`/`data.js` do módulo. Diferença tolerada: 0.
 
 
 ## Este mês · 01–04/12/2026 (comparado com 01–04/11/2026)
@@ -31,7 +31,7 @@ Gerado em 04/12/2026 13:47 (America/Sao_Paulo) por `inbound_v2/scripts/reconcili
 | funil · Ganho | 0 | 0 | ✅ 0 |
 
 B1 (espaçamento nos textos gerados): ✅ nenhum problema  
-Tempo de cálculo no Node (rede da sandbox): 2521 ms
+Tempo de cálculo no Node (rede da sandbox): 2874 ms
 
 Mídia paga (frente Sétima), cruzada com o CRM:
 
@@ -74,7 +74,7 @@ Mídia paga (frente Sétima), cruzada com o CRM:
 | funil · Ganho | 0 | 0 | ✅ 0 |
 
 B1 (espaçamento nos textos gerados): ✅ nenhum problema  
-Tempo de cálculo no Node (rede da sandbox): 3229 ms
+Tempo de cálculo no Node (rede da sandbox): 3589 ms
 
 Mídia paga (frente Sétima), cruzada com o CRM:
 
@@ -117,7 +117,7 @@ Mídia paga (frente Sétima), cruzada com o CRM:
 | funil · Ganho | 0 | 0 | ✅ 0 |
 
 B1 (espaçamento nos textos gerados): ✅ nenhum problema  
-Tempo de cálculo no Node (rede da sandbox): 3076 ms
+Tempo de cálculo no Node (rede da sandbox): 3469 ms
 
 Mídia paga (frente Sétima), cruzada com o CRM:
 

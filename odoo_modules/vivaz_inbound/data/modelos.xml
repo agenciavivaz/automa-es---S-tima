@@ -252,4 +252,115 @@
         <field name="field_id" ref="field_campanha_active"/>
         <field name="json_value">true</field>
     </record>
+    <!-- Mídia por anúncio (criativo) e mês: rastreamento de criativo -->
+    <record id="model_criativo" model="ir.model">
+        <field name="name">Relatório Inbound · Mídia por criativo</field>
+        <field name="model">x_vivaz_inb_criativo</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_criativo_name" model="ir.model.fields">
+        <field name="model_id" ref="model_criativo"/>
+        <field name="name">x_name</field>
+        <field name="field_description">Chave (anuncioid|mes)</field>
+        <field name="ttype">char</field>
+        <field name="required" eval="True"/>
+        <field name="index">btree</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_criativo_mes" model="ir.model.fields">
+        <field name="model_id" ref="model_criativo"/>
+        <field name="name">x_mes</field>
+        <field name="field_description">Mês (AAAA-MM)</field>
+        <field name="ttype">char</field>
+        <field name="required" eval="True"/>
+        <field name="index">btree</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_criativo_data_ini" model="ir.model.fields">
+        <field name="model_id" ref="model_criativo"/>
+        <field name="name">x_data_ini</field>
+        <field name="field_description">Primeiro dia do mês</field>
+        <field name="ttype">date</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_criativo_anuncio_id" model="ir.model.fields">
+        <field name="model_id" ref="model_criativo"/>
+        <field name="name">x_anuncio_id</field>
+        <field name="field_description">ID do anúncio na plataforma</field>
+        <field name="ttype">char</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_criativo_anuncio" model="ir.model.fields">
+        <field name="model_id" ref="model_criativo"/>
+        <field name="name">x_anuncio</field>
+        <field name="field_description">Anúncio (criativo)</field>
+        <field name="ttype">char</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_criativo_conjunto" model="ir.model.fields">
+        <field name="model_id" ref="model_criativo"/>
+        <field name="name">x_conjunto</field>
+        <field name="field_description">Conjunto de anúncios</field>
+        <field name="ttype">char</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_criativo_campanha" model="ir.model.fields">
+        <field name="model_id" ref="model_criativo"/>
+        <field name="name">x_campanha</field>
+        <field name="field_description">Campanha</field>
+        <field name="ttype">char</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_criativo_frente" model="ir.model.fields">
+        <field name="model_id" ref="model_criativo"/>
+        <field name="name">x_frente</field>
+        <field name="field_description">Frente (Sétima / BrandSpot / Outros)</field>
+        <field name="ttype">char</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_criativo_investimento" model="ir.model.fields">
+        <field name="model_id" ref="model_criativo"/>
+        <field name="name">x_investimento</field>
+        <field name="field_description">Investimento (R$)</field>
+        <field name="ttype">float</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_criativo_impressoes" model="ir.model.fields">
+        <field name="model_id" ref="model_criativo"/>
+        <field name="name">x_impressoes</field>
+        <field name="field_description">Impressões</field>
+        <field name="ttype">integer</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_criativo_alcance" model="ir.model.fields">
+        <field name="model_id" ref="model_criativo"/>
+        <field name="name">x_alcance</field>
+        <field name="field_description">Alcance</field>
+        <field name="ttype">integer</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_criativo_cliques" model="ir.model.fields">
+        <field name="model_id" ref="model_criativo"/>
+        <field name="name">x_cliques</field>
+        <field name="field_description">Cliques</field>
+        <field name="ttype">integer</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_criativo_cliques_link" model="ir.model.fields">
+        <field name="model_id" ref="model_criativo"/>
+        <field name="name">x_cliques_link</field>
+        <field name="field_description">Cliques no link</field>
+        <field name="ttype">integer</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="field_criativo_leads_plataforma" model="ir.model.fields">
+        <field name="model_id" ref="model_criativo"/>
+        <field name="name">x_leads_plataforma</field>
+        <field name="field_description">Leads contados pela plataforma</field>
+        <field name="ttype">integer</field>
+        <field name="state">manual</field>
+    </record>
+    <record id="model_criativo" model="ir.model">
+        <field name="order">x_mes desc, x_anuncio, id</field>
+    </record>
 </odoo>

@@ -1,8 +1,8 @@
 {
     "name": "Inbound Sétima · Relatório de resultados v2",
-    "summary": "Dashboard do Inbound Sétima: funil do CRM, mídia paga (Meta Ads) cruzada com o CRM "
-               "(CPL, custo por MQL, CAC, retorno) e acumulado fixo do processo.",
-    "version": "19.0.3.0.0",
+    "summary": "Dashboard do Inbound Sétima: faixa de indicadores, funil com metas, mídia paga "
+               "(Meta Ads) cruzada com o CRM, rastreamento de criativo e pipeline aberto.",
+    "version": "19.0.4.0.0",
     "category": "Sales/CRM",
     "author": "Agência Vivaz",
     "license": "LGPL-3",

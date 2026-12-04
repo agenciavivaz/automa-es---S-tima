@@ -39,6 +39,22 @@
         <field name="x_active" eval="True"/>
     </record>
 
+    <!-- Metas de conversão do processo (editáveis em Configurações › Metas por etapa).
+         A meta é lida pelo nome da etapa de destino; o dashboard mostra Lead→MQL, MQL→SQL e
+         SQL→Oportunidade, as três passagens que a Sétima acompanha. -->
+    <record id="meta_mql" model="x_vivaz_inb_meta">
+        <field name="x_etapa">MQL</field>
+        <field name="x_taxa_alvo">22.5</field>
+    </record>
+    <record id="meta_sql" model="x_vivaz_inb_meta">
+        <field name="x_etapa">SQL</field>
+        <field name="x_taxa_alvo">50</field>
+    </record>
+    <record id="meta_oportunidade" model="x_vivaz_inb_meta">
+        <field name="x_etapa">Oportunidade Setima</field>
+        <field name="x_taxa_alvo">50</field>
+    </record>
+
     <!-- D5: data de início do acumulado. Vazio = data do 1º negócio inbound ganho. -->
     <record id="ajuste_acumulado_desde" model="x_vivaz_inb_ajuste">
         <field name="x_name">acumulado_desde</field>

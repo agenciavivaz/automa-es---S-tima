@@ -14,6 +14,11 @@ sessão de quem vê. Substitui o dashboard da v1, cujo menu fica arquivado.
   linha por campanha e dia, vinda do Meta Ads) e cruza com o CRM pelo nome da campanha. Carga:
   `python inbound_v2/scripts/carregar_midia.py --aplicar`. Sem linhas carregadas, a seção
   simplesmente não aparece — o resto do relatório funciona igual.
+- **Criativos (19.0.4.0.0):** a seção "Criativos" cruza `x_meta_anuncio` / `x_meta_conjunto` do
+  lead com o modelo `x_vivaz_inb_criativo` (anúncio × mês). O custo é de mês cheio; o lado do
+  CRM é exato por dia.
+- **Em jogo (19.0.4.0.0):** foto do pipeline aberto da equipe Inbound (etapa, dono, última ação,
+  próxima atividade). Não usa o filtro de período.
 
 Deploy, backup, reconciliação e documentação: pasta `inbound_v2/` na raiz do repositório
 (`ARQUITETURA.md`, `CHANGELOG.md`, `RECONCILIACAO.md`).
@@ -22,5 +27,6 @@ Deploy, backup, reconciliação e documentação: pasta `inbound_v2/` na raiz do
 python inbound_v2/scripts/deploy_v2.py            # plano
 python inbound_v2/scripts/deploy_v2.py --aplicar  # importa (idempotente)
 python inbound_v2/scripts/reconciliar.py          # CRM × dashboard, diferença tolerada 0
-python inbound_v2/scripts/carregar_midia.py --aplicar  # mídia por campanha e dia (idempotente)
+python inbound_v2/scripts/carregar_midia.py --aplicar      # mídia por campanha e dia (idempotente)
+python inbound_v2/scripts/carregar_criativos.py --aplicar  # mídia por anúncio e mês (criativos)
 ```

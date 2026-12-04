@@ -97,8 +97,25 @@ navegador (sessão do usuário)
 
 | Mídia paga | `x_vivaz_inb_midia`: uma linha por campanha e dia (investimento, impressões, alcance, cliques, cliques no link, LPV, leads na plataforma), chave `campanhaid\|data` | x_vivaz_inb_midia |
 
-Total: **79 registros** com external ID `vivaz_inbound.*` (19.0.3.0.0), mais 1.988 linhas de dados
-de mídia em `x_vivaz_inb_midia` (carga de dados, sem external ID).
+| Mídia por criativo | `x_vivaz_inb_criativo`: uma linha por anúncio e mês, chave `anuncioid\|AAAA-MM` | x_vivaz_inb_criativo |
+| Metas | 3 metas de conversão (MQL 22,5% · SQL 50% · Oportunidade 50%), editáveis na tela | x_vivaz_inb_meta |
+
+Total: **96 registros** com external ID `vivaz_inbound.*` (19.0.4.0.0), mais 1.988 linhas de mídia
+diária e 240 linhas de mídia por criativo (cargas de dados, sem external ID).
+
+### Seções da tela (19.0.4.0.0)
+
+Leitura em Z: Resumo (faixa de 8 indicadores + chips + entrada de leads + acumulado fixo) ·
+Funil e metas · Mídia × CRM · Criativos · Em jogo. Saíram, nesta versão, o comentário do analista
+na tela, a seção Operação (virou linha de chips) e o Registro de atividades.
+
+**Criativos.** O lado do CRM vem de `x_meta_anuncio` / `x_meta_conjunto` no lead (exato por dia);
+o investimento vem de `x_vivaz_inb_criativo` (anúncio × mês, de 06/2026 em diante), então o custo
+é sempre de mês cheio e a tela diz isso. O casamento é pelo nome do anúncio normalizado.
+
+**Em jogo.** Leitura própria em `data.js` (`abertos`): leads da equipe 16 com `active = true`,
+com `activity_date_deadline` / `activity_summary` do próprio Odoo para a próxima atividade e a
+última ação vinda do mesmo conjunto de ações que alimenta o resto do relatório. Sem período.
 
 ### Mídia paga (19.0.3.0.0)
 
@@ -119,6 +136,7 @@ custo por MQL só são comparáveis de 09/2026 em diante, e a seção diz isso n
 | `deploy_v2.py [--aplicar]` | zip do módulo → `base.import.module` (force). Idempotente: upsert por external ID. Confere instalado, duplicados = 0 e v1 sem alteração (`write_date`). Rodado 4× nesta sessão: sempre 60 registros |
 | `valores_dashboard.mjs` | roda `calc.js` + `data.js` do módulo no Node, contra o CRM real |
 | `reconciliar.py` | consultas independentes (`search_count`/`read_group`) × dashboard, para 3 períodos → `RECONCILIACAO.md`. O 1º contato é reconstruído como no dashboard: mensagem, atividade concluída (exceto pesquisa, datada ao meio-dia de São Paulo) e reunião na agenda |
+| `carregar_criativos.py [--aplicar]` | carrega `dados/midia_meta_criativos.json` em `x_vivaz_inb_criativo` (upsert por `x_name` = `anuncioid\|AAAA-MM`) |
 | `carregar_midia.py [--aplicar]` | carrega `dados/midia_meta.json` em `x_vivaz_inb_midia` (upsert por `x_name` = `campanhaid\|data`, lotes de 200). Idempotente: a 2ª rodada reporta "criar 0 · atualizar 0" |
 | `testes_calc.mjs` | testes das funções puras (RN4, RN5, RN6, B1, formatação) |
 
@@ -126,5 +144,6 @@ Dependência dos scripts Node: `cd inbound_v2 && npm install` (luxon). Proxy da 
 
 ### Escritas feitas no Odoo
 Só os registros técnicos do módulo `vivaz_inbound`, os dados de configuração do §9.4 (6 apelidos +
-1 ajuste) e as 1.988 linhas de mídia em `x_vivaz_inb_midia` (modelo criado pelo próprio módulo).
+1 ajuste + 3 metas), as 1.988 linhas de mídia em `x_vivaz_inb_midia` e as 240 de
+`x_vivaz_inb_criativo` (modelos criados pelo próprio módulo).
 **Nenhuma escrita em `crm.lead`, `mail.message`, `res.partner` ou outro dado de negócio.** Até a F4 a v1 (`inbound_setima`) não foi tocada. Na F5 (aprovada), só o menu dela foi arquivado.

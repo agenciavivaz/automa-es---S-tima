@@ -1,7 +1,54 @@
 # CHANGELOG · Relatório de resultados · Inbound Sétima v2
 
-Versão do módulo: `vivaz_inbound` 19.0.3.0.0 · publicado em 04/12/2026 · PRD v1.1.
+Versão do módulo: `vivaz_inbound` 19.0.4.0.0 · publicado em 04/12/2026 · PRD v1.1.
 F0–F4 executadas. **F5 executada em 15/10/2026 com aprovação do Diego** (ver "19.0.2.1.0" abaixo).
+
+## 19.0.4.0.0 — redesenho em Z, criativos e pipeline aberto (04/12/2026)
+
+Segunda rodada de ajustes do Diego sobre a 19.0.3.0.0.
+
+- **Leitura em Z, com os números no topo.** A primeira dobra passou a ter uma **faixa de 8
+  indicadores compactos** (Leads, MQL, SQL+, Reuniões, 1º contato, Investimento, CPL no CRM,
+  Receita no período) e, abaixo dela, uma **linha de chips** com o que sobrou útil da antiga
+  seção Operação (leads tocados, toques por lead, cobertura da automação, distribuição do 1º
+  contato, e quantos estão em jogo agora). O card de KPI encolheu: padding 16 → 10/12 px,
+  valor 34 → 24 px, rótulo 13 → 11,5 px.
+- **Seções:** passaram de seis para cinco, na ordem Resumo · **Funil e metas** · Mídia ·
+  **Criativos** · **Em jogo**.
+- **"Próximos passos · Vivaz" removido**, como pedido, junto com o modelo de comentário na
+  tela e a opção correspondente em Configurações (o modelo `x_vivaz_inb_comentario` continua
+  no banco, só não aparece mais).
+- **Seções Operação e Registro de atividades removidas.** O que era indicador subiu para os
+  chips; o log de ações saiu inteiro (continua no Odoo, no chatter de cada lead).
+- **Uma só tabela "por campanha".** A antiga "Resultado por dimensão" (Aquisição) saiu; a
+  tabela de campanha da seção Mídia ficou como única, já com mídia e CRM lado a lado. O
+  gráfico "Entrada de leads" migrou para o Resumo. As dimensões conjunto/criativo viraram a
+  seção Criativos; plataforma e etapa saíram da tela (continuam no Odoo).
+- **Metas do processo (novo bloco, acima do funil):** Lead→MQL, MQL→SQL e SQL→Oportunidade,
+  cada uma com o real do período, a meta e uma barra em que 100% é a meta batida. As metas
+  são as do Diego (22,5% · 50% · 50%), gravadas em `x_vivaz_inb_meta` e editáveis em
+  Configurações › Metas por etapa. O funil também passou a mostrar a meta ao lado de cada
+  conversão.
+  **Como está hoje (todo o período):** Lead→MQL **24,7%** (187 de 756) ✔ dentro de 20–25%;
+  MQL→SQL **20,9%** (39 de 187) ✘ contra 50%; SQL→Oportunidade **15,4%** (6 de 39) ✘ contra
+  50%. Vale olhar o funil: a queda do MQL→SQL está quase toda no primeiro degrau —
+  MQL→Discovery é **22,5%** e Discovery→SQL é **92,9%**. Ou seja, o gargalo é a passagem de
+  MQL para Discovery, não a de Discovery para SQL.
+- **Rastreamento de criativo (seção nova).** Tabela por **criativo** ou por **conjunto**, com
+  conjunto, campanha, leads no CRM, investimento, CPL, MQL, % MQL, custo por MQL, SQL+ e
+  ganhos; clicar abre os leads daquele criativo no Odoo. A origem no CRM são os campos
+  `x_meta_anuncio` / `x_meta_conjunto`, preenchidos em **421 dos 756 leads**, e **412 deles
+  casam** com um anúncio do Meta. O investimento vem de uma coleta nova no nível **anúncio ×
+  mês** (`inbound_v2/dados/midia_meta_criativos.json`, 240 linhas, 126 anúncios, R$ 47.905 de
+  06/2026 a 04/12/2026), carregada por `carregar_criativos.py` no modelo novo
+  **`x_vivaz_inb_criativo`**. É mensal de propósito: anúncio por dia passa de 20 mil linhas.
+  O recorte começa em 06/2026 porque é quando o CRM tem lead; a nota da seção diz isso na tela.
+- **"Em jogo" (seção nova).** Foto de hoje do pipeline aberto da equipe Inbound, por frente:
+  lead, etapa, frente, criativo, dono, **última ação registrada**, **próxima atividade** e há
+  quantos dias está parado (acima de 7 dias em vermelho). Não muda com o filtro de período.
+  Hoje: **16 abertos · 12 sem próxima atividade · 11 parados há mais de 7 dias**.
+- **Validação:** `testes_calc.mjs` 10 ok; reconciliação CRM × dashboard nos 3 períodos com
+  diferença 0; deploy com CSS do backend compilando sem erro, 0 duplicados e v1 intacta.
 
 ## 19.0.3.0.0 — mídia paga cruzada com o CRM, uma só versão (04/12/2026)
 

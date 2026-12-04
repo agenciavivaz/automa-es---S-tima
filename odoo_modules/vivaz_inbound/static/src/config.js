@@ -7,12 +7,10 @@ import { useService } from "@web/core/utils/hooks";
 import { MODELO } from "./data";
 
 const OPCOES = [
-    { key: "comentario", action: "vivaz_inbound.action_comentario", model: MODELO.comentario, icon: "fa-commenting-o",
-      titulo: "Comentários do analista", texto: "Próximos passos da Vivaz exibidos na Leitura do período, por período." },
     { key: "campanha", action: "vivaz_inbound.action_campanha", model: MODELO.campanha, icon: "fa-tags",
       titulo: "Apelidos de campanha", texto: "Nome curto e cor fixa de cada campanha UTM, iguais no gráfico e na tabela." },
     { key: "meta", action: "vivaz_inbound.action_meta", model: MODELO.meta, icon: "fa-bullseye",
-      titulo: "Metas por etapa", texto: "Taxa-alvo de conversão por etapa. Com meta, o funil passa a usar verde/vermelho." },
+      titulo: "Metas por etapa", texto: "Taxa-alvo de conversão por etapa (MQL, SQL, Oportunidade). Alimenta o bloco \"Metas do processo\" e as cores do funil." },
     { key: "ajuste", action: "vivaz_inbound.action_ajuste", model: MODELO.ajuste, icon: "fa-sliders",
       titulo: "Ajustes", texto: "Data de início da receita acumulada (vazio = primeiro contrato inbound)." },
 ];

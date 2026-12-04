@@ -6,27 +6,23 @@
 import { Component, onMounted, onWillStart, onWillUnmount, useRef, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
-import { user } from "@web/core/user";
 import { router } from "@web/core/browser/router";
-import { PRESETS, TIPOS_ACAO, TZ, calcular, periodo, rankEtapas, toUtcSql } from "./calc";
-import { MODELO, carregar, carregarComentario } from "./data";
+import { PRESETS, TZ, calcular, periodo, rankEtapas, toUtcSql } from "./calc";
+import { carregar } from "./data";
 
-const DIMENSOES = [
-    { key: "campanha", label: "Campanha" },
-    { key: "conjunto", label: "Conjunto de anúncios" },
-    { key: "criativo", label: "Criativo" },
-    { key: "plataforma", label: "Plataforma" },
-    { key: "etapa", label: "Etapa atual" },
+const DIM_CRIATIVO = [
+    { key: "criativo", label: "Por criativo" },
+    { key: "conjunto", label: "Por conjunto" },
 ];
+// Leitura em Z: o que decide vem primeiro (números do período), depois o funil com metas,
+// depois a origem do resultado (mídia e criativo) e, no fim, o que está em jogo agora.
 const SECOES = [
     { key: "resumo", label: "Resumo" },
+    { key: "funil", label: "Funil e metas" },
     { key: "midia", label: "Mídia" },
-    { key: "funil", label: "Funil" },
-    { key: "aquisicao", label: "Aquisição" },
-    { key: "operacao", label: "Operação" },
-    { key: "atividades", label: "Atividades" },
+    { key: "criativos", label: "Criativos" },
+    { key: "pipeline", label: "Em jogo" },
 ];
-const PAGINA = 10;
 
 export const GLOSSARIO = [
     ["Lead inbound", "Registro de crm.lead da equipe Inbound Sétima (id 16), tipo oportunidade, ativo ou perdido — mesmo critério da v1 (RN1)."],
@@ -41,7 +37,6 @@ export const GLOSSARIO = [
     ["Receita acumulada do processo inbound", "Soma do valor esperado dos negócios ganhos marcados “Originado no Inbound”, em qualquer pipeline, desde a data de início configurada (padrão: 1º contrato). Não muda com o filtro."],
     ["Receita no período", "Mesmo critério, com data do contrato (Data de Ganho, senão data de fechamento do CRM) dentro do período."],
     ["Leads tocados", "Leads inbound com pelo menos uma ação no período, de qualquer data de entrada."],
-    ["Parado", "Lead aberto do período sem mudança de etapa há mais de 7 dias e sem atividade futura."],
     ["Sem sucesso", "Ação cujo texto indica tentativa sem resposta (tentativa, sem contato, não atende, sem resposta, inválido) — critério da v1."],
     ["Investimento", "Soma do valor gasto por dia nas campanhas da frente selecionada, como o Meta Ads reporta. Carregado no Odoo pelo modelo “Relatório Inbound · Mídia por dia”."],
     ["Leads na plataforma", "Conversões que o Meta atribui às campanhas (janela 1 dia de visualização / 7 dias de clique). Não é o mesmo que o lead registrado no CRM."],
@@ -50,6 +45,11 @@ export const GLOSSARIO = [
     ["Custo por MQL / SQL+", "Investimento do período ÷ MQLs (ou SQL+) entre os leads de mídia do período."],
     ["Retorno (ROAS)", "Receita ÷ investimento. No período usa a receita com data de contrato no período; no acumulado usa toda a receita originada no inbound sobre todo o investimento carregado."],
     ["CAC", "Investimento acumulado ÷ contratos ganhos originados no inbound."],
+    ["Criativo", "Anúncio do Meta que originou o lead (campo “Anúncio” do lead, preenchido pela integração). O lado do CRM é exato por dia; o investimento por criativo é mensal, porque o nível de anúncio por dia não cabe no snapshot."],
+    ["Conjunto de anúncios", "Agrupamento de segmentação dentro da campanha (campo “Conjunto” do lead)."],
+    ["Metas do processo", "Lead→MQL, MQL→SQL e SQL→Oportunidade, comparadas com a meta configurada em Configurações › Metas por etapa. MQL→SQL passa por Discovery: as duas etapas aparecem separadas no funil."],
+    ["Em jogo", "Leads abertos da equipe Inbound hoje (nem ganhos nem perdidos), com etapa, dono, última ação registrada e a próxima atividade marcada no Odoo. Não muda com o filtro de período."],
+    ["Parado", "Dias desde a última mudança de etapa do lead aberto. Acima de 7 dias fica em vermelho."],
     ["Frente", "Separação das campanhas da conta de anúncios pelo nome: Sétima, BrandSpot e Outros. O relatório mostra a frente Sétima por padrão."],
     ["Histórico da conta", "Todas as propostas (oportunidades) das contas que fecharam contrato originado no inbound, em qualquer pipeline: ganhas, em aberto e perdidas. Ficam fora os leads do próprio Inbound e o card de acompanhamento da conta no ABM. Mostra a expansão do cliente que o inbound trouxe; não muda com o filtro."],
     ["Expansão de conta", "Propostas de expansão aparecem só no histórico da conta, dentro do card do acumulado. Não entram no funil, nos KPIs nem na receita acumulada sem a marcação “Originado no Inbound” (RN3)."],
@@ -63,8 +63,7 @@ export class VivazInboundDashboard extends Component {
         this.orm = useService("orm");
         this.action = useService("action");
         this.presets = PRESETS;
-        this.dimensoes = DIMENSOES;
-        this.tiposAcao = TIPOS_ACAO;
+        this.dimsCriativo = DIM_CRIATIVO;
         this.glossario = GLOSSARIO;
         this.root = useRef("root");
         const url = router.current || {};
@@ -74,25 +73,17 @@ export class VivazInboundDashboard extends Component {
             from: url.from || "",
             to: url.to || "",
             frente: url.frente || "Sétima",
-            dim: "campanha",
-            sort: "leads",
-            sortDir: "desc",
+            dimCriativo: "criativo",
             serie: "leads",
-            logTipo: "all",
-            logVisiveis: PAGINA,
-            abertos: {},
             loading: true,
             error: null,
             raw: null,
             per: null,
-            comentario: null,
-            podeEditar: false,
             glossarioAberto: false,
             secao: "resumo",
             imprimindo: false,
         });
         onWillStart(async () => {
-            this.state.podeEditar = await user.hasGroup("sales_team.group_sale_manager");
             await this.load();
         });
         this._onScroll = () => this.spy();
@@ -117,9 +108,9 @@ export class VivazInboundDashboard extends Component {
         this.state.error = null;
         try {
             const per = periodo(this.state.preset, this.state.from, this.state.to);
-            const [raw, comentario] = await Promise.all([carregar(this.orm, per), carregarComentario(this.orm, per)]);
+            const raw = await carregar(this.orm, per);
             raw.loadedAt = globalThis.luxon.DateTime.now().setZone(TZ);
-            Object.assign(this.state, { raw, per, comentario, logVisiveis: PAGINA, abertos: {} });
+            Object.assign(this.state, { raw, per });
             if (this.state.preset === "custom" && !this.state.from) {
                 this.state.from = per.start.toISODate();
                 this.state.to = per.end.toISODate();
@@ -135,8 +126,7 @@ export class VivazInboundDashboard extends Component {
     get relatorio() {
         if (!this.state.raw) return null;
         return calcular(this.state.raw, this.state.per, {
-            dim: this.state.dim, sort: this.state.sort, sortDir: this.state.sortDir,
-            serie: this.state.serie, logTipo: this.state.logTipo, frente: this.state.frente,
+            serie: this.state.serie, frente: this.state.frente, dimCriativo: this.state.dimCriativo,
         });
     }
 
@@ -145,16 +135,6 @@ export class VivazInboundDashboard extends Component {
     }
     get atualizado() {
         return this.state.raw ? this.state.raw.loadedAt.toFormat("HH:mm") : "";
-    }
-    get mostrarComentario() {
-        return !!(this.state.comentario && this.state.comentario.x_texto) || (this.state.podeEditar && !this.state.imprimindo);
-    }
-    get comentarioAutor() {
-        const c = this.state.comentario;
-        if (!c) return "";
-        const quem = c.write_uid ? c.write_uid[1].split(" ")[0] : "";
-        const quando = globalThis.luxon.DateTime.fromSQL(c.write_date, { zone: "utc" }).setZone(TZ).toFormat("dd/MM");
-        return [quem, quando].filter(Boolean).join(" · ");
     }
 
     // ------------------------------------------------------------------ filtros
@@ -176,35 +156,8 @@ export class VivazInboundDashboard extends Component {
         this.state.frente = f;
         this.syncUrl();
     }
-    onDim(key) {
-        this.state.dim = key;
-        this.state.sort = "leads";
-        this.state.sortDir = "desc";
-    }
-    onSort(key) {
-        if (this.state.sort === key) this.state.sortDir = this.state.sortDir === "desc" ? "asc" : "desc";
-        else {
-            this.state.sort = key;
-            this.state.sortDir = key === "key" ? "asc" : "desc";
-        }
-    }
-    sortIcon(key) {
-        if (this.state.sort !== key) return "fa-sort o_vin_sort_off";
-        return this.state.sortDir === "desc" ? "fa-sort-desc" : "fa-sort-asc";
-    }
-    onLogTipo(key) {
-        this.state.logTipo = key;
-        this.state.logVisiveis = PAGINA; // filtro reinicia a paginação (A1)
-    }
-    carregarMais() {
-        this.state.logVisiveis += PAGINA;
-    }
-    toggleTexto(key) {
-        this.state.abertos[key] = !this.state.abertos[key];
-    }
-    logVisivel(r) {
-        const itens = r.log.slice(0, this.state.logVisiveis);
-        return itens.map((it, i) => ({ ...it, novoDia: i === 0 || itens[i - 1].dia !== it.dia }));
+    setDimCriativo(key) {
+        this.state.dimCriativo = key;
     }
 
     // ------------------------------------------------------------- navegação
@@ -268,7 +221,12 @@ export class VivazInboundDashboard extends Component {
                     ...(per.start ? [["create_date", ">=", toUtcSql(per.start)]] : []), ["create_date", "<=", toUtcSql(per.end)]],
                 views: [[false, "list"], [false, "form"]], target: "current",
             });
-        } else if (key === "contato") this.irPara("operacao");
+        } else if (key === "contato") {
+            const h = r.saude.find((x) => x.key === "sem_contato");
+            if (h && h.count) this.abrirLeads(`${h.label} · ${per.label}`, h.ids);
+            else this.irPara("funil");
+        } else if (key === "cpl" || key === "investimento") this.irPara("midia");
+        else if (key === "receita") this.irPara("resumo");
     }
     abrirStep(i) {
         if (i < 0) return;
@@ -278,8 +236,13 @@ export class VivazInboundDashboard extends Component {
         const ids = leads.filter((l) => (l.won_status === "won" ? stages.length : rank(l.stage_id)) >= s.idx && (s.key !== "won" || l.won_status === "won")).map((l) => l.id);
         this.abrirLeads(`${s.name}${s.key === "won" ? "" : "+"} · ${this.state.per.label}`, ids);
     }
-    abrirLinha(linha) {
-        this.abrirLeads(`${linha.key} · ${this.state.per.label}`, linha.ids);
+    abrirCriativo(c) {
+        if (!c.ids.length) return;
+        this.abrirLeads(`${c.rotulo} · ${this.state.per.label}`, c.ids);
+    }
+    abrirAbertos() {
+        const ids = (this.state.raw.abertos || []).map((l) => l.id);
+        if (ids.length) this.abrirLeads("Em jogo · pipeline aberto do Inbound", ids);
     }
     abrirCampanha(c) {
         if (!c.ids.length) return;
@@ -290,31 +253,6 @@ export class VivazInboundDashboard extends Component {
     }
     abrirContratos(ids) {
         this.abrirLeads("Receita acumulada do processo inbound", ids);
-    }
-    verTodasNoOdoo() {
-        const per = this.state.per;
-        this.action.doAction({
-            type: "ir.actions.act_window", name: `Registro de atividades · ${per.label}`, res_model: "mail.message",
-            domain: [["model", "=", "crm.lead"], ["res_id", "in", this.state.raw.todosIds], ["message_type", "in", ["comment", "email"]],
-                ...(per.start ? [["date", ">=", toUtcSql(per.start)]] : []), ["date", "<=", toUtcSql(per.end)]],
-            views: [[false, "list"], [false, "form"]], target: "current",
-        });
-    }
-    editarComentario() {
-        const per = this.state.per;
-        const c = this.state.comentario;
-        const mensal = ["this_month", "prev_month"].includes(this.state.preset);
-        const ini = mensal ? per.start.startOf("month") : per.start;
-        const fim = mensal ? per.start.endOf("month") : per.end;
-        this.action.doAction({
-            type: "ir.actions.act_window", name: "Próximos passos · Vivaz", res_model: MODELO.comentario,
-            res_id: c ? c.id : false, views: [[false, "form"]], target: "new",
-            context: c ? {} : { default_x_data_inicio: ini.toISODate(), default_x_data_fim: fim.toISODate(), default_x_name: per.label },
-        }, {
-            onClose: async () => {
-                this.state.comentario = await carregarComentario(this.orm, this.state.per);
-            },
-        });
     }
 }
 

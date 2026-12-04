@@ -415,8 +415,42 @@ export function calcular(raw, per, opts = {}) {
             conv: i === 0 || !anterior ? null : fmtPct(conv),
             convClasse: meta === undefined || conv === null ? "neutro" : conv >= meta ? "bom" : "ruim",
             convTitulo: meta === undefined ? "Conversão da etapa anterior (sem meta configurada)" : `Meta: ${fmtPct(meta)}`,
+            metaTexto: meta === undefined ? "" : `meta ${fmtPct(meta)}`,
             zero: s.count === 0,
             perdidosAqui: s.key === "won" ? 0 : leads.filter((l) => l.lost && l.reached === i).length,
+        };
+    });
+    // Metas do processo: as três passagens que a Sétima acompanha, ponta a ponta (a etapa
+    // Discovery fica no meio do caminho entre MQL e SQL, por isso MQL→SQL é de duas etapas).
+    const contaEtapa = (nome) => {
+        const alvo = norm(nome);
+        const st = fSteps.find((x) => norm(x.name) === alvo);
+        return st ? st.count : null;
+    };
+    const CHAIN = [
+        { key: "lead_mql", de: "Lead", para: "MQL", padrao: 22.5,
+          nota: "Lead qualificado pelo marketing sobre o total que entrou." },
+        { key: "mql_sql", de: "MQL", para: "SQL", padrao: 50,
+          nota: "De MQL a SQL. Passa por Discovery: veja as duas etapas no funil ao lado." },
+        { key: "sql_opp", de: "SQL", para: "Oportunidade Setima", padrao: 50,
+          nota: "De SQL a oportunidade com proposta em jogo." },
+    ];
+    const metasFunil = CHAIN.map((c) => {
+        const de = c.de === "Lead" ? total : contaEtapa(c.de);
+        const para = contaEtapa(c.para);
+        const real = de ? pct(para || 0, de) : null;
+        const meta = metas.has(norm(c.para)) ? metas.get(norm(c.para)) : c.padrao;
+        return {
+            key: c.key, rotulo: `${c.de} → ${c.para === "Oportunidade Setima" ? "Oportunidade" : c.para}`,
+            de: de || 0, para: para || 0,
+            real: real === null ? "—" : fmtPct(real), realRaw: real,
+            meta: fmtPct(meta), metaRaw: meta,
+            // a barra mostra o real contra a meta (100% = meta batida)
+            largura: real === null ? 0 : Math.min(100, (real * 100) / (meta || 1)),
+            classe: real === null ? "neutro" : real >= meta ? "bom" : real >= meta * 0.8 ? "atencao" : "ruim",
+            texto: real === null ? "sem base no período"
+                : tpl("{p} de {d} {n}", { p: fmtInt(para || 0), d: fmtInt(de), n: c.de === "Lead" ? "leads" : c.de + "s" }),
+            nota: c.nota,
         };
     });
     const funilNota = total && (per.dias === null ? false : per.dias < 29 || per.terminaHoje)
@@ -630,6 +664,15 @@ export function calcular(raw, per, opts = {}) {
         };
     });
 
+    // última ação registrada por lead (alimenta a tabela "Em jogo")
+    const ultimaAcao = new Map();
+    for (const a of acoesAll) {
+        const atual = ultimaAcao.get(a.leadId);
+        if (!atual || a.dt > atual.dt) {
+            ultimaAcao.set(a.leadId, { dt: a.dt, texto: a.texto, tipoLabel: TIPO[a.tipo].label });
+        }
+    }
+
     // ---------------- mídia paga × CRM (D3)
     const midia = calcularMidia(raw, per, {
         leads, leadsPrev, iMql, iSql, countReached, campColor,
@@ -641,8 +684,49 @@ export function calcular(raw, per, opts = {}) {
         frente: opts.frente,
     });
 
+    // ---------------- criativos (D4) e pipeline aberto (D5)
+    const criativos = calcularCriativos(raw, per, {
+        leads, countReached, iMql, iSql, frente: midia.frente || opts.frente,
+        campanhasFrente: midia.campanhasFrente || new Set(),
+        dimCriativo: opts.dimCriativo,
+    });
+    const emJogo = calcularEmJogo(raw, { now, rankOf, iMql, ultimaAcao });
+
+    // ---------------- faixa do topo: leitura em Z, tudo o que importa antes da rolagem
+    const doMidia = (lista, chave) => (lista || []).find((x) => x.key === chave) || null;
+    const invKpi = doMidia(midia.kpis, "investimento");
+    const cplKpi = doMidia(midia.cruzamento, "cpl");
+    const faixa = [
+        ...kpis.map((k) => ({ ...k, destaque: k.key === "leads" })),
+        ...(invKpi ? [{ key: "investimento", icon: "fa-money", label: "Investimento",
+                        value: invKpi.value, sub: midia.frente, delta: invKpi.delta || null,
+                        info: "Investimento em mídia no período, só da frente selecionada na seção Mídia." }] : []),
+        ...(cplKpi ? [{ key: "cpl", icon: "fa-tag", label: "CPL no CRM",
+                        value: cplKpi.value, sub: "investimento ÷ leads no CRM", delta: cplKpi.delta || null,
+                        info: cplKpi.info }] : []),
+        { key: "receita", icon: "fa-trophy", label: "Receita no período",
+          value: fmtBrl(acumulado.periodoValorRaw || 0),
+          sub: tpl("{n} contrato(s) com ganho no período", { n: fmtInt(acumulado.periodoN || 0) }),
+          info: "Contratos originados no inbound com data de ganho dentro do período." },
+    ];
+    // chips da operação (a seção Operação saiu; o que era útil subiu para cá)
+    const chips = [
+        { key: "tocados", label: "Leads tocados", valor: operacao.tocadosTexto,
+          info: "Leads inbound com pelo menos uma ação no período, de qualquer data de entrada." },
+        { key: "toques", label: "Toques por lead", valor: operacao.toquesPorLead,
+          info: "Ações registradas no período ÷ leads tocados." },
+        { key: "automacao", label: "Cobertura da automação", valor: operacao.cobertura,
+          info: "Leads do período com a tag DataCrazy (enviados ao WhatsApp pela integração)." },
+        { key: "contato", label: "1º contato", info: "Distribuição do tempo até o primeiro toque de saída.",
+          valor: tpl("≤1 h {a} · 1–24 h {b} · >24 h {c} · sem contato {d}", {
+              a: fmtInt(operacao.dist.ate1), b: fmtInt(operacao.dist.de1a24),
+              c: fmtInt(operacao.dist.mais24), d: fmtInt(operacao.dist.semContato) }) },
+        { key: "emjogo", label: "Em jogo agora", info: "Leads abertos na equipe Inbound, hoje, fora do filtro de período.",
+          valor: tpl("{n} abertos · {s} sem próxima atividade", { n: fmtInt(emJogo.total), s: fmtInt(emJogo.semProxima) }) },
+    ];
+
     return {
-        periodo: per, total, kpis, midia, acumulado, funil, funilNota, saude, situacao,
+        periodo: per, total, kpis, faixa, chips, midia, criativos, emJogo, acumulado, funil, metasFunil, funilNota, saude, situacao,
         donut: donut(situacao), timeline, legendaCamp, linhas, totalLinha, dimKey,
         operacao, porTipo, timelineAcoes, porPessoa, log, logTotal: logFiltrado.length, logLimite: LIMITE,
         // valores crus para reconciliação
@@ -657,6 +741,8 @@ export function calcular(raw, per, opts = {}) {
             funil: Object.fromEntries(fSteps.map((s) => [s.name, s.count])),
             leadsAnterior: leadsPrev ? leadsPrev.length : null,
             midia: midia.temDados ? midia._rec : null,
+            criativos: criativos.temDados ? criativos._rec : null,
+            emJogo: emJogo._rec,
             parados: parados.length, semProxima: semProxima.length, semContato: semContatoNunca.length,
         },
     };
@@ -952,12 +1038,176 @@ export function calcularMidia(raw, per, ctx) {
     };
 
     return {
-        temDados: true, frente, frentes: frentesTotais.map((f) => ({ ...f, rotulo: `${f.label} · ${moeda0(f.investimento)}` })),
+        temDados: true, frente, campanhasFrente,
+        frentes: frentesTotais.map((f) => ({ ...f, rotulo: `${f.label} · ${moeda0(f.investimento)}` })),
         kpis, cruzamento, acumulado, campanhas, totalCamp, serie,
         semVeiculacao: P.inv === 0,
         semLeadsCrm: P.inv > 0 && nL === 0,
         cobertura: tpl("mídia carregada de {a} a {b}", { a: acumulado.desde, b: acumulado.ate }),
         _rec: { investimento: P.inv, impressoes: P.imp, cliques: P.cli, leadsPlataforma: P.leads, leadsCrm: nL,
                 mql: mqlN, sql: sqlN, investimentoAcumulado: T.inv },
+    };
+}
+
+// ---------------------------------------------------------------- criativos (D4)
+// Rastreamento de criativo: de qual anúncio veio cada lead. O lado do CRM é exato por dia
+// (x_meta_anuncio no lead); o lado do investimento é mensal, porque o nível de anúncio por
+// dia não cabe no snapshot — por isso o custo é sempre rotulado como "meses do período".
+export function calcularCriativos(raw, per, ctx) {
+    const { start, end } = per;
+    const linhas = (raw.criativos || []).map((c) => ({
+        ...c, dt: fromDateStr(c.x_data_ini), inv: c.x_investimento || 0,
+        adNorm: normCamp(c.x_anuncio), cjNorm: normCamp(c.x_conjunto),
+    })).filter((c) => c.dt);
+    const daFrente = (c) => ctx.frente === "Todas" || c.x_frente === ctx.frente;
+    // mês entra se qualquer dia dele cair no período
+    const noPeriodo = linhas.filter((c) => daFrente(c)
+        && (!start || c.dt.endOf("month") >= start) && c.dt.startOf("month") <= end);
+
+    const dim = ctx.dimCriativo === "conjunto" ? "conjunto" : "criativo";
+    const chaveMidia = (c) => (dim === "conjunto" ? c.cjNorm : c.adNorm);
+    const chaveLead = (l) => normCamp(dim === "conjunto" ? l.conjunto : l.criativo);
+    // leads do período que vieram de mídia desta frente (o casamento é pelo nome da campanha)
+    const leadsMidia = (ctx.leads || []).filter((l) => ctx.campanhasFrente.has(normCamp(l.campanhaNome)));
+
+    const mapa = new Map();
+    const pega = (k, rotulo) => {
+        if (!mapa.has(k)) {
+            mapa.set(k, { key: k, rotulo, conjuntos: new Set(), campanhas: new Set(),
+                          inv: 0, imp: 0, cli: 0, leadsMeta: 0, leads: [] });
+        }
+        return mapa.get(k);
+    };
+    for (const c of noPeriodo) {
+        const r = pega(chaveMidia(c), dim === "conjunto" ? c.x_conjunto : c.x_anuncio);
+        r.inv += c.inv; r.imp += c.x_impressoes || 0; r.cli += c.x_cliques || 0;
+        r.leadsMeta += c.x_leads_plataforma || 0;
+        if (c.x_conjunto) r.conjuntos.add(c.x_conjunto);
+        if (c.x_campanha) r.campanhas.add(c.x_campanha);
+    }
+    for (const l of leadsMidia) {
+        const rotulo = dim === "conjunto" ? l.conjunto : l.criativo;
+        const r = pega(chaveLead(l), rotulo);
+        r.leads.push(l);
+        if (l.conjunto && l.conjunto !== "Sem conjunto") r.conjuntos.add(l.conjunto);
+        if (l.campanhaNome && l.campanhaNome !== "Sem campanha") r.campanhas.add(l.campanhaNome);
+    }
+
+    const itens = [...mapa.values()].map((r) => {
+        const mql = ctx.countReached(r.leads, ctx.iMql);
+        const sql = ctx.countReached(r.leads, ctx.iSql);
+        const ganhos = r.leads.filter((l) => l.won).length;
+        const temInv = r.inv > 0;
+        return {
+            key: r.key, rotulo: r.rotulo || "—",
+            conjunto: [...r.conjuntos].join(" · ") || "—",
+            campanha: [...r.campanhas].map(apelidoAutomatico).join(" · ") || "—",
+            investimento: temInv ? moeda0(r.inv) : "—", investimentoRaw: r.inv,
+            impressoes: r.imp ? fmtInt(r.imp) : "—",
+            cliques: r.cli ? fmtInt(r.cli) : "—",
+            ctr: r.imp ? fmtPct2(pct(r.cli, r.imp)) : "—",
+            leadsMeta: r.leadsMeta, leads: r.leads.length,
+            cpl: temInv && r.leads.length ? moeda2(r.inv / r.leads.length) : "—",
+            mql, pctMql: r.leads.length ? fmtPct(pct(mql, r.leads.length)) : "—",
+            custoMql: temInv && mql ? moeda2(r.inv / mql) : "—",
+            sql, ganhos,
+            semCrm: temInv && r.leads.length === 0,
+            semMidia: !temInv && r.leads.length > 0,
+            ids: r.leads.map((l) => l.id),
+        };
+    }).filter((r) => r.investimentoRaw > 0 || r.leads > 0)
+      .sort((a, b) => b.leads - a.leads || b.investimentoRaw - a.investimentoRaw);
+    const maxL = Math.max(1, ...itens.map((r) => r.leads));
+    itens.forEach((r) => (r.width = (r.leads * 100) / maxL));
+
+    const tInv = itens.reduce((t, r) => t + r.investimentoRaw, 0);
+    const tLeads = itens.reduce((t, r) => t + r.leads, 0);
+    const tMql = itens.reduce((t, r) => t + r.mql, 0);
+    const total = {
+        investimento: tInv ? moeda0(tInv) : "—", leads: tLeads, mql: tMql,
+        sql: itens.reduce((t, r) => t + r.sql, 0),
+        ganhos: itens.reduce((t, r) => t + r.ganhos, 0),
+        cpl: tInv && tLeads ? moeda2(tInv / tLeads) : "—",
+        custoMql: tInv && tMql ? moeda2(tInv / tMql) : "—",
+        pctMql: tLeads ? fmtPct(pct(tMql, tLeads)) : "—",
+        impressoes: "—", cliques: "—", ctr: "—", leadsMeta: itens.reduce((t, r) => t + r.leadsMeta, 0),
+    };
+    const mesesDoPeriodo = [...new Set(noPeriodo.map((c) => c.x_mes))].sort();
+    const desde = linhas.length ? linhas.map((c) => c.x_mes).sort()[0] : null;
+    return {
+        temDados: linhas.length > 0 || tLeads > 0,
+        temMidia: linhas.length > 0,
+        dim, itens, total,
+        semLeads: itens.filter((r) => r.semCrm).length,
+        nota: tpl("custo por {m}; o lado do CRM é exato por dia{d}", {
+            m: mesesDoPeriodo.length === 1 ? "mês cheio (" + mesesDoPeriodo[0] + ")" : "mês cheio",
+            d: desde ? " · mídia por criativo desde " + desde : "",
+        }),
+        _rec: { itens: itens.length, investimento: tInv, leads: tLeads, mql: tMql },
+    };
+}
+
+// ---------------------------------------------------------------- em jogo (D5)
+// Foto de hoje do pipeline aberto da equipe Inbound, por frente: etapa, dono, última ação
+// registrada e a próxima atividade marcada. Não muda com o filtro de período — é o que
+// está em jogo agora, que é o que a reunião de pipeline precisa ver.
+export function calcularEmJogo(raw, ctx) {
+    const abertos = raw.abertos || [];
+    const hoje = (ctx.now || DT().now()).setZone(TZ).startOf("day");
+    const frenteDaCampanha = (nome) => {
+        const n = normCamp(nome);
+        if (!n) return "Sem campanha";
+        if (n.includes("brandspot")) return "BrandSpot";
+        if (n.includes("setima")) return "Sétima";
+        return "Outros";
+    };
+    const itens = abertos.map((l) => {
+        const entrada = fromUtcSql(l.x_pipedrive_add_time) || fromUtcSql(l.create_date);
+        const mudou = fromUtcSql(l.date_last_stage_update) || entrada;
+        const ultima = ctx.ultimaAcao ? ctx.ultimaAcao.get(l.id) : null;
+        const prazo = l.activity_date_deadline ? fromDateStr(l.activity_date_deadline) : null;
+        const diasParado = mudou ? Math.floor(hoje.diff(mudou.startOf("day"), "days").days) : null;
+        const diasSemAcao = ultima ? Math.floor(hoje.diff(ultima.dt.startOf("day"), "days").days) : null;
+        const campNome = l.campaign_id ? l.campaign_id[1] : "";
+        return {
+            id: l.id, titulo: nomeLead(l),
+            etapa: l.stage_id ? l.stage_id[1] : "Sem etapa",
+            rank: ctx.rankOf ? ctx.rankOf(l.stage_id) : 0,
+            frente: frenteDaCampanha(campNome),
+            campanha: campNome ? apelidoAutomatico(campNome) : "Sem campanha",
+            criativo: l.x_meta_anuncio || "—",
+            dono: l.user_id ? l.user_id[1] : "Sem dono",
+            valor: l.expected_revenue ? fmtBrl(l.expected_revenue) : "—",
+            entrada: fmtDate(entrada),
+            paradoDias: diasParado,
+            parado: diasParado === null ? "—" : diasParado === 0 ? "hoje" : `${fmtInt(diasParado)} d`,
+            paradoAlerta: diasParado !== null && diasParado > 7,
+            ultima: ultima ? `${ultima.tipoLabel} · ${fmtDate(ultima.dt)}` : "sem ação registrada",
+            ultimaTexto: ultima ? ultima.texto : "",
+            semAcao: !ultima,
+            semAcaoDias: diasSemAcao,
+            proxima: prazo ? `${l.activity_summary || (l.activity_type_id ? l.activity_type_id[1] : "Atividade")} · ${fmtDate(prazo)}` : "sem próxima atividade",
+            semProxima: !prazo,
+            atrasada: prazo ? prazo < hoje : false,
+        };
+    }).sort((a, b) => b.rank - a.rank || (b.paradoDias || 0) - (a.paradoDias || 0));
+
+    const porFrente = [];
+    for (const f of [...FRENTES, "Sem campanha", "Outros"]) {
+        const arr = itens.filter((i) => i.frente === f);
+        if (arr.length) {
+            porFrente.push({
+                key: f, label: f, total: arr.length,
+                mqlMais: arr.filter((i) => i.rank >= (ctx.iMql || 1)).length,
+                semProxima: arr.filter((i) => i.semProxima).length,
+            });
+        }
+    }
+    return {
+        temDados: itens.length > 0, itens, porFrente,
+        total: itens.length,
+        semProxima: itens.filter((i) => i.semProxima).length,
+        parados: itens.filter((i) => i.paradoAlerta).length,
+        _rec: { abertos: itens.length, semProxima: itens.filter((i) => i.semProxima).length },
     };
 }
